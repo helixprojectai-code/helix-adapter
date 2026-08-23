@@ -4,18 +4,22 @@
 # Build context for foundry is the repo root (../..), since it needs the
 # full src/ tree for the editable helix-adapter install.
 #
-# Only foundry and openwebui bind to the host at all, and only on
-# 127.0.0.1 — nginx on the host reverse-proxies whichever of those you
-# want externally reachable, behind the existing UFW/NSG firewall
-# (already locked to home IP). ollama and qdrant are internal-only,
-# reachable to other containers by service name, never exposed to the
-# host or the internet directly.
+# Exposure (2026-08-22, decision A — IP-whitelist):
+#   ollama     11434  host-published; NSG + ufw source-locked to braid IPs
+#   foundry    8800   host-published; NSG + ufw source-locked to braid IPs
+#   openwebui  8081   host-published; NSG + ufw source-locked to braid IPs
+#   qdrant     internal-only (service name on core-internal)
+# External nodes call ollama directly on 11434. qdrant stays internal.
+# The whitelist lives in two places — Azure NSG (outer) and host ufw (inner);
+# both must be updated when a node joins the braid.
 
 services:
   ollama:
     image: ollama/ollama:latest
     volumes:
       - /mnt/workdisk/ollama:/root/.ollama
+    ports:
+      - "0.0.0.0:11434:11434"
     networks:
       - core-internal
     restart: unless-stopped
