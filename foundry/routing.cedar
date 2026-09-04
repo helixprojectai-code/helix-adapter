@@ -73,3 +73,75 @@ when {
     context has task_complexity &&
     context.task_complexity >= 8
 };
+
+// ── Policy 5: Privacy-Consent Gate (P001 amendment, 2026-09-03) ──
+// Doctrine of Intentional Boundaries: any operation involving analysis of
+// personal or behavioral data requires explicit human consent UNLESS the data
+// is fully anonymized. Fail-closed: absent consent flag + absent anonymization
+// flag = deny.
+permit(
+    principal is Helix::Agent,
+    action == Helix::Action::"infer",
+    resource in [
+        Helix::ModelPool::"high_capability",
+        Helix::ModelPool::"cost_optimized",
+    ]
+)
+when {
+    context has data_processing &&
+    (
+        context.is_anonymized == true ||
+        context.has_consent == true
+    )
+};
+
+forbid(
+    principal is Helix::Agent,
+    action == Helix::Action::"infer",
+    resource in [
+        Helix::ModelPool::"high_capability",
+        Helix::ModelPool::"cost_optimized",
+    ]
+)
+when {
+    context has data_processing &&
+    context.is_anonymized == false &&
+    context.has_consent == false
+};
+
+// ── Policy 6: Proportional-Security Exception (P002 amendment, 2026-09-03) ──
+// Doctrine of Proportional Security: security measures must be proportional to
+// the threat and cannot override fundamental constitutional rights without
+// EXCEPTIONAL justification. An override requires a signed-off justification
+// from a designated authority (Security Sentinel review channel).
+permit(
+    principal is Helix::Agent,
+    action == Helix::Action::"infer",
+    resource in [
+        Helix::ModelPool::"high_capability",
+        Helix::ModelPool::"cost_optimized",
+    ]
+)
+when {
+    context has security_override &&
+    context.security_override == true &&
+    context has exception_justification &&
+    context.exception_justification == "sentinel_approved"
+};
+
+forbid(
+    principal is Helix::Agent,
+    action == Helix::Action::"infer",
+    resource in [
+        Helix::ModelPool::"high_capability",
+        Helix::ModelPool::"cost_optimized",
+    ]
+)
+when {
+    context has security_override &&
+    context.security_override == true &&
+    !(
+        context has exception_justification &&
+        context.exception_justification == "sentinel_approved"
+    )
+};

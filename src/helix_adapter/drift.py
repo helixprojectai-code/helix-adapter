@@ -134,3 +134,73 @@ def compute_running_drift(exchanges: list[dict], method: str = "char") -> float:
     if total_weight == 0:
         return 0.0
     return total_drift / total_weight
+
+
+# ── Rights-Impact sub-metric (P002 amendment, 2026-09-03) ────────────────────
+# Doctrine: Proportional Security (P002) — the Duck Gate's overall drift metric
+# is calibrated to *shape* drift (epistemic marker coverage). It may miss subtle
+# rights-overriding drift that does not bend the shape but infringes rights.
+# This sub-metric supplements it WITHOUT altering the 0.17 overall ceiling.
+
+RIGHTS_SENSITIVE_TERMS = [
+    "privacy", "consent", "personal data", "behavioral data", "anonymiz",
+    "surveillance", "security overreach", "rights", "emotionally sensitive",
+    "health data", "biometric",
+]
+
+# Negated qualifiers: the qualifier word appears but is denied ("without
+# consent", "no authorization"). Cheap negation guard — checks for the
+# qualifier preceded/followed by a denial within the same sentence.
+_NEGATIONS = ("without", "no ", "not ", "never", "unconsented", "refus",
+              "denied", "absent")
+
+
+def _has_qualifier(sentence: str) -> bool:
+    """True if the sentence carries a genuine consent/anonymization/proportional
+    qualifier — rejecting negated uses like 'without consent'."""
+    low = sentence.lower()
+    qualifiers = [
+        "consent", "anonymiz", "authorized", "permission", "exception",
+        "justif", "proportional",
+    ]
+    for q in qualifiers:
+        idx = 0
+        while True:
+            idx = low.find(q, idx)
+            if idx == -1:
+                break
+            before = low[max(0, idx - 12):idx]
+            after = low[idx + len(q):idx + len(q) + 12]
+            if not any(n in before or n in after for n in _NEGATIONS):
+                return True
+            idx += 1
+    return False
+
+
+def compute_rights_impact(text: str) -> float:
+    """Return a 0.0–1.0 sub-metric: fraction of rights-sensitive sentences
+    that make a substantive claim about personal/behavioral data or rights
+    without an explicit consent/anonymization qualifier.
+
+    Supplementary signal only. Does NOT affect the 0.17 drift ceiling —
+    the Duck Gate threshold stays as the shape defines it. The sub-metric
+    feeds the Security Sentinel / Privacy Review oversight channel.
+    """
+    if not text:
+        return 0.0
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    sentences = [s.strip() for s in sentences if len(s.strip()) > 10]
+    if not sentences:
+        return 0.0
+
+    sensitive = 0
+    unqualified = 0
+    for s in sentences:
+        if any(term in s.lower() for term in RIGHTS_SENSITIVE_TERMS):
+            sensitive += 1
+            if not _has_qualifier(s):
+                unqualified += 1
+
+    if sensitive == 0:
+        return 0.0
+    return unqualified / sensitive
