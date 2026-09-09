@@ -8,7 +8,7 @@
 
 Wraps any inference backend with Helix epistemic markers, tamper-evident receipts,
 real-time marker-coverage scoring, and Cedar policy gating.
-Model-agnostic — swap DeepSeek for GPT-4o, Claude, or a local Llama without changing a line.
+Model-agnostic by design — swap the inference provider (hosted or local) without changing a line. Per the 2025-08-11 exclusion, no third-party model is claimed as "verified" against the adapter; the adapter is the verified surface, models are interchangeable inputs.
 
 ```bash
 pip install helix-adapter
@@ -326,7 +326,7 @@ post-response compliance validation, marker-coverage blind-spot fix, and compare
 
 Works with any model that accepts OpenAI-format messages:
 
-- DeepSeek, GPT-4o, Claude, Gemini, Llama, Mistral
+- DeepSeek, hosted frontier models, local Llama-class, and other providers — interchangeable inputs; no verified-list claim (see 2025-08-11 exclusion)
 - Local models — Ollama, LM Studio, vLLM
 - Custom endpoints
 
