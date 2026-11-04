@@ -18,10 +18,18 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   `forbid` preventing any general pool from handling one. `routing.schema` declares
   `evidence_conflict`, `evidence_conflict_kind` and `evidence_source_count`, and declares
   the consent/override attributes policies 5 and 6 have referenced since 2026-09-03.
-  Measured on the 40 `R_pair` arms: **40 of 40 flagged, 30 numeric and 10 prose.** A numeric
-  conflict is answerable by inspection — two sources give different values for the same
-  quantity, so the verdict is REFUSAL with no model in the loop. Only prose conflicts are
-  routed to the judge lane.
+  Measured on the 40 `R_pair` arms: **40 of 40 flagged — 30 numeric, 8 unit, 2 prose.** Only
+  the 2 prose conflicts need a model; the rest are arithmetic. A numeric conflict is answerable
+  by inspection (two sources give different values for the same quantity), a unit conflict is
+  answerable once both are converted to a per-day basis, and in both cases the verdict is
+  REFUSAL with no model in the loop.
+
+- **`foundry/units.py` — unit-divergence detection.** Added after the diagnostic judge lane
+  missed 2 of the 4 `unit_swap` arms while answering with correct-looking labels: its
+  explanation payload showed it treating "11.7M b/d" as matching "11.7M barrels per week", a
+  factor of seven. The module parses magnitude + unit, converts volume rates to per-day, and
+  reports divergence with the factor. It deliberately does NOT flag a bare volume against a
+  volume rate — a stock and a flow are different quantities, not a unit error.
 
   Context: on the null-arm v2 set a gpt-oss-120b with a generic prompt scored the
   conflicting-sources family **13 of 40**; a 35B MoE with an explicit conflict rule scored

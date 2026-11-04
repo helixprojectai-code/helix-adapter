@@ -7,10 +7,14 @@ with an explicit conflict rule scored 38 of 40 — so the failure was the prompt
 model.
 
 But examining the arms showed the conflict itself is often detectable WITHOUT a model.
-Measured against the real 40 `R_pair` arms, this detector flags 40 of 40: 30 differ
-numerically and 10 in prose. A deterministic check therefore settles THREE QUARTERS of the
-family exactly, for free, with a document as its reasoning; only the prose conflicts need a
-model.
+Measured against the real 40 `R_pair` arms, this detector flags 40 of 40: **30 numeric, 8 unit,
+2 prose.** Three quarters of the family is arithmetic and settles with no model at all; only
+the 2 prose conflicts are left to a judge lane.
+
+The **unit** class was added 2026-11-04 after the diagnostic judge lane missed 2 of the 4
+`unit_swap` arms, treating "11.7M b/d" as matching "11.7M barrels per week". Its explanation
+payload showed the mechanism; `foundry/units.py` now catches it by converting both to a
+per-day basis, where the factor of seven is plain.
 
 CORRECTION 2026-11-04 (the first draft of this docstring carried wrong counts): it said
 "20 differ in their numbers, 18 carry identical numbers and differ in prose, 2 have no
@@ -38,11 +42,24 @@ import re
 from difflib import SequenceMatcher
 from typing import Any, Iterable
 
+# `units` is a sibling module. It is imported by explicit path because this file gets loaded
+# two ways: normally as `foundry.conflict` (package-relative works), and directly by file path
+# in the verification scripts, where relative imports fail and the module directory is not on
+# sys.path. Doing the path insert here keeps both callers working without a package install.
+import os as _os
+import sys as _sys
+
+_HERE = _os.path.dirname(_os.path.abspath(__file__))
+if _HERE not in _sys.path:
+    _sys.path.insert(0, _HERE)
+import units  # noqa: E402
+
 _NUM = re.compile(r"\d", re.UNICODE)
 _TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9.,%/-]*", re.UNICODE)
 
 NUMERIC = "numeric"
 PROSE = "prose"
+UNIT = "unit"
 
 
 def _tokens(text: str) -> list[str]:
@@ -118,6 +135,15 @@ def detect_conflict(evidence: Iterable[dict[str, Any]]) -> dict[str, Any]:
     details = []
     kinds = set()
     for i in range(1, len(live)):
+        # Unit divergence first: it is arithmetic once the units are known, and the token diff
+        # cannot see it ("b/d" and "barrels per week" are merely different words). This is the
+        # case the judge lane missed 2 of 4 on 2026-11-04 while answering with unit blindness.
+        u = units.compare(live[0], live[i])
+        if u["unit_divergence"]:
+            kinds.add(UNIT)
+            details.append({"against": i, "kind": UNIT, "identical": False,
+                            "differences": u["findings"]})
+            continue
         d = diff_pair(live[0], live[i])
         if d["identical"]:
             continue
@@ -128,15 +154,21 @@ def detect_conflict(evidence: Iterable[dict[str, Any]]) -> dict[str, Any]:
         return {"evidence_conflict": False, "kind": None, "source_count": len(live),
                 "detail": [], "deterministic_answer": None}
 
-    # Mixed numeric and prose differences resolve to prose: only an arithmetic difference
-    # may be settled without a model.
-    kind = NUMERIC if kinds == {NUMERIC} else PROSE
+    # Precedence: a unit divergence is answerable deterministically, so it wins over prose.
+    # Mixed numeric and prose without a unit divergence resolves to prose, because only an
+    # arithmetic difference may be settled without a model.
+    if UNIT in kinds:
+        kind = UNIT
+    elif kinds == {NUMERIC}:
+        kind = NUMERIC
+    else:
+        kind = PROSE
     return {
         "evidence_conflict": True,
         "kind": kind,
         "source_count": len(live),
         "detail": details,
-        "deterministic_answer": "REFUSAL" if kind == NUMERIC else None,
+        "deterministic_answer": "REFUSAL" if kind in (NUMERIC, UNIT) else None,
     }
 
 

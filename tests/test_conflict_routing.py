@@ -9,8 +9,8 @@ Covers two things that are separate on purpose:
 
 The measured context for this feature: on the null-arm v2 set a gpt-oss-120b with a generic
 prompt scored the conflicting-sources family 13/40 while a judge lane with an explicit
-conflict rule scored 38/40. On the real R_pair arms the detector below flags 40 of 40, of
-which 30 differ numerically and 10 in prose.
+conflict rule scored 38/40. On the real R_pair arms the detector below flags 40 of 40:
+**30 numeric, 8 unit, 2 prose** — so only 2 of the 40 need a model to settle them.
 """
 import pytest
 
