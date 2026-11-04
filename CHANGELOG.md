@@ -36,10 +36,22 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   **38 of 40**. The failure was the prompt, not the model — and three quarters of the family
   turns out not to need a model at all.
 
-- `tests/test_conflict_routing.py` — 12 tests over the detector and the Cedar route.
-- `tests/test_consent_gate.py` — 10 behavioural tests over the privacy-consent and
-  proportional-security gates. Both directions asserted: inputs that must pass and inputs
-  that must fail.
+- **Conflict detection wired into the request path.** Found on 2026-11-04 that the detector,
+  the Cedar policy and 22 tests all existed and **nothing in the running application ever called
+  any of them** — the feature was a library plus a test suite, not a route. `RoutedChatRequest`
+  gains an optional `evidence` field; `/routed-chat` runs the detector *before* `cedar_route`,
+  sets `evidence_conflict` / `_kind` / `_source_count` for the policy, and short-circuits an
+  arithmetic conflict (numeric or unit) to `REFUSAL` **without a model call**, recording the
+  decision and its detail in the ledger. A prose conflict flags the context and lets Cedar route
+  it to the judge lane. `tests/test_conflict_routing_wired.py` exercises the HTTP handler so the
+  gap cannot silently reopen, including a fixture that fails the test if a model is reached.
+
+- `tests/conftest.py` — retrieval-layer stubs (`qdrant_client`, `sentence_transformers`) applied
+  suite-wide. They previously lived in one test file, which made `test_foundry.py` pass only
+  when that file happened to be collected first; run alone it errored on missing imports. Test
+  results should not depend on collection order.
+
+- `tests/test_units.py` — 13 tests over unit-divergence detection, both directions.
 
 ### Fixed
 

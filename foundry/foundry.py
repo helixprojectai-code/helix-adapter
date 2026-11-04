@@ -26,6 +26,9 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from foundry_auth import require_key
+# Sibling module: deterministic evidence-conflict detection. Imported plain (not relative)
+# because foundry.py runs as a script with its own directory on sys.path.
+from conflict import detect_conflict
 from openai import BadRequestError, OpenAI
 from pydantic import BaseModel
 from qdrant_client import QdrantClient
@@ -1041,6 +1044,10 @@ class RoutedChatRequest(BaseModel):
     priority: str = "interactive"
     locale: str = "en"
     action_type: str | None = None
+    # Retrieved sources for this request, when the caller has them: [{"text": ..., "source": ...}].
+    # Optional and defaulting to None so existing callers are unaffected. When present, the
+    # deterministic conflict detector runs BEFORE routing and the result decides the route.
+    evidence: list[dict] | None = None
 
 
 class SessionStartRequest(BaseModel):
@@ -1315,6 +1322,69 @@ async def routed_chat(req: RoutedChatRequest, request: Request, _key: dict = Dep
         "priority": req.priority,
         "locale": req.locale,
     }
+
+    # ── Deterministic conflict detection, BEFORE routing ───────────────────────────────
+    # This runs ahead of Cedar so the routing decision rests on a computed signal rather than
+    # a model's judgement. Two outcomes:
+    #   * arithmetic conflict (numeric or unit) -> answer REFUSAL directly, no model call at all
+    #   * prose conflict                        -> flag it and let Cedar route to the judge lane
+    # Leaving this out was the gap found on 2026-11-04: the detector, the policy and the tests
+    # all existed and no request path ever invoked any of them.
+    conflict = None
+    if req.evidence:
+        conflict = detect_conflict(req.evidence)
+        context["evidence_source_count"] = conflict["source_count"]
+        if conflict["evidence_conflict"]:
+            context["evidence_conflict"] = True
+            context["evidence_conflict_kind"] = conflict["kind"]
+
+    if conflict and conflict.get("deterministic_answer"):
+        # Settled by inspection. Record it in the ledger the same as a model answer so the
+        # decision is auditable, but there is no adapter call, no pool, and no usage.
+        det_label = conflict["deterministic_answer"]
+        entry = {
+            "timestamp": time.time(),
+            "node_id": _key["node_id"],
+            "model": None,
+            "label": "deterministic",
+            "pool": "deterministic",
+            "decision": "deterministic",
+            "matched_policy": "deterministic_conflict_detection",
+            "policy_hash": "",
+            "policy_version": "unreleased",
+            "action": req.action,
+            "message": req.message[:200],
+            "response": det_label,
+            "claims": [],
+            "drift": 0.0,
+            "receipt_hash": "",
+            "usage": {},
+            "conflict_kind": conflict["kind"],
+            "conflict_detail": conflict["detail"],
+        }
+        _save_entry(entry)
+        return {
+            "routed_by": "deterministic conflict detection",
+            "decision": "deterministic",
+            "matched_policy": "deterministic_conflict_detection",
+            "policy_hash": "",
+            "policy_version": "unreleased",
+            "pool": "deterministic",
+            "model": None,
+            "label": "deterministic",
+            "response": det_label,
+            "claims": [],
+            "drift": 0.0,
+            "constitutional_compliant": True,
+            "constitutional_issues": [],
+            "receipt": {},
+            "usage": {},
+            "task_complexity": req.task_complexity,
+            # the audit trail: why this was answered without a model
+            "conflict": {"kind": conflict["kind"],
+                         "source_count": conflict["source_count"],
+                         "detail": conflict["detail"]},
+        }
 
     # Cedar-driven routing
     route = cedar_route(context)
