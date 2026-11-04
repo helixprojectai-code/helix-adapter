@@ -14,6 +14,36 @@ namespace Helix {
             priority?: String,
             action_type?: String,
             locale?: String,
+            // ── Declared 2026-11-04. Policies 5 and 6 referenced all of these since
+            // 2026-09-03 while none were declared here. Declaring them is correct — the
+            // schema is the contract, and an undeclared attribute is not something a
+            // policy should lean on.
+            //
+            // CORRECTION to the first draft of this comment, 2026-11-04: it claimed that
+            // the missing declarations caused schema validation to fail, the whole policy
+            // file to be rejected, and Foundry to fall back to static action-map routing —
+            // so that "the privacy-consent gate has therefore never actually run". That
+            // was checked and is NOT what happened. Loading routing.cedar against HEAD's
+            // schema (five attributes only) returns validation_error = None: the file
+            // loads clean, and policies 5-7 all evaluate. The behaviour probe that
+            // produced the real finding is tests/test_consent_gate.py.
+            //
+            // The load failure this tree did fix was a different one, recorded at policy 5:
+            // `resource in [...]` is invalid in cedar-python 0.1.4 and took the whole file
+            // down. That is `resource is Helix::ModelPool` plus an equality test now.
+            data_processing?: Bool,
+            is_anonymized?: Bool,
+            has_consent?: Bool,
+            security_override?: Bool,
+            exception_justification?: String,
+            // Set by foundry/conflict.py BEFORE routing — a computed signal, never a model
+            // judgement. True when two or more sources disagree.
+            evidence_conflict?: Bool,
+            // "numeric" or "prose". A numeric conflict is answerable deterministically
+            // (REFUSAL, no model); a prose conflict must go to a judge lane.
+            evidence_conflict_kind?: String,
+            // How many sources were compared, so a policy can require a real second source.
+            evidence_source_count?: Long,
         }
     };
 }

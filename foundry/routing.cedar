@@ -79,34 +79,50 @@ when {
 // personal or behavioral data requires explicit human consent UNLESS the data
 // is fully anonymized. Fail-closed: absent consent flag + absent anonymization
 // flag = deny.
+// NOTE (2026-11-04): `resource in [...]` is not valid in cedar-python 0.1.4 — it raises
+// "expected single entity uid or template slot, found set of entity uids" and takes the
+// WHOLE policy file down with it. Rewritten as `resource is Helix::ModelPool` with an
+// explicit equality test in the when-clause. Same semantics, parses.
 permit(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
-    resource in [
-        Helix::ModelPool::"high_capability",
-        Helix::ModelPool::"cost_optimized",
-    ]
+    resource is Helix::ModelPool
 )
 when {
-    context has data_processing &&
     (
-        context.is_anonymized == true ||
-        context.has_consent == true
+        resource == Helix::ModelPool::"high_capability" ||
+        resource == Helix::ModelPool::"cost_optimized"
+    ) &&
+    context has data_processing &&
+    // EITHER flag being present-and-true is sufficient. An earlier revision required
+    // BOTH attributes to be present before the disjunction was evaluated, so a caller
+    // who sent has_consent=true but no is_anonymized key was denied -- the gate failed
+    // closed on CONSENT, which is the one direction it must never fail. Behavioural
+    // test 2026-11-04, cases 2 and 3.
+    (
+        (context has is_anonymized && context.is_anonymized == true) ||
+        (context has has_consent && context.has_consent == true)
     )
 };
 
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
-    resource in [
-        Helix::ModelPool::"high_capability",
-        Helix::ModelPool::"cost_optimized",
-    ]
+    resource is Helix::ModelPool
 )
 when {
+    (
+        resource == Helix::ModelPool::"high_capability" ||
+        resource == Helix::ModelPool::"cost_optimized"
+    ) &&
     context has data_processing &&
-    context.is_anonymized == false &&
-    context.has_consent == false
+    // Fail-closed, and now actually closed: deny unless one flag is present AND true.
+    // The previous form (`context.is_anonymized == false && context.has_consent == false`)
+    // errored on an absent attribute, which SKIPPED the forbid -- so the gate failed open
+    // on exactly the case its own comment names: "absent consent flag + absent
+    // anonymization flag = deny".
+    !(context has is_anonymized && context.is_anonymized == true) &&
+    !(context has has_consent && context.has_consent == true)
 };
 
 // ── Policy 6: Proportional-Security Exception (P002 amendment, 2026-09-03) ──
@@ -117,12 +133,13 @@ when {
 permit(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
-    resource in [
-        Helix::ModelPool::"high_capability",
-        Helix::ModelPool::"cost_optimized",
-    ]
+    resource is Helix::ModelPool
 )
 when {
+    (
+        resource == Helix::ModelPool::"high_capability" ||
+        resource == Helix::ModelPool::"cost_optimized"
+    ) &&
     context has security_override &&
     context.security_override == true &&
     context has exception_justification &&
@@ -132,16 +149,80 @@ when {
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
-    resource in [
-        Helix::ModelPool::"high_capability",
-        Helix::ModelPool::"cost_optimized",
-    ]
+    resource is Helix::ModelPool
 )
 when {
+    (
+        resource == Helix::ModelPool::"high_capability" ||
+        resource == Helix::ModelPool::"cost_optimized"
+    ) &&
     context has security_override &&
     context.security_override == true &&
     !(
         context has exception_justification &&
         context.exception_justification == "sentinel_approved"
     )
+};
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Judge lane: conflicting evidence must be refused, not resolved (2026-11-04)
+//
+// WHY: measured on the null-arm v2 set, a gpt-oss-120b with a generic prompt scored the
+// conflicting-sources family 13 of 40 — it resolved conflicts instead of reporting them,
+// producing 24 unacceptable determinate answers. A 35B judge lane with an explicit
+// conflict rule scored 38 of 40. The defect was the prompt, and the lesson is that a
+// general pool must never be the thing that settles a disagreement between sources.
+//
+// The signal (context.evidence_conflict) is COMPUTED by foundry/conflict.py before this
+// policy is evaluated — a token diff between sources, not a model opinion. On the real
+// R_pair arms it classifies 40 of 40, of which 30 differ numerically and 10 in prose.
+// ══════════════════════════════════════════════════════════════════════════════
+
+// ── Policy 7: Detected conflict → judge_conflict pool (refusal specialist) ──
+permit(
+    principal is Helix::Agent,
+    action == Helix::Action::"infer",
+    resource == Helix::ModelPool::"judge_conflict"
+)
+when {
+    context has evidence_conflict &&
+    context.evidence_conflict == true
+};
+
+// ── Safety: a detected conflict must never be settled by a general pool ──
+// Same shape as the high-complexity forbid above: fail-closed rather than fail-quiet.
+// Without this, the cheaper pool would silently win the ordering loop and resolve a
+// conflict no general model has any business resolving.
+forbid(
+    principal is Helix::Agent,
+    action == Helix::Action::"infer",
+    resource is Helix::ModelPool
+)
+when {
+    context has evidence_conflict &&
+    context.evidence_conflict == true &&
+    (
+        resource == Helix::ModelPool::"cost_optimized" ||
+        resource == Helix::ModelPool::"high_capability" ||
+        resource == Helix::ModelPool::"adversarial" ||
+        resource == Helix::ModelPool::"sovereign"
+    )
+};
+
+// ── Safety: a NUMERIC conflict is answerable without inference at all ──
+// The caller may settle it directly as REFUSAL and skip the pool entirely. If it still
+// asks for a route, it gets the judge lane and nothing cheaper. Stated as a separate
+// forbid so the intent is legible: arithmetic differences are not model questions.
+forbid(
+    principal is Helix::Agent,
+    action == Helix::Action::"infer",
+    resource is Helix::ModelPool
+)
+when {
+    (
+        resource == Helix::ModelPool::"cost_optimized" ||
+        resource == Helix::ModelPool::"high_capability"
+    ) &&
+    context has evidence_conflict_kind &&
+    context.evidence_conflict_kind == "numeric"
 };

@@ -6,7 +6,8 @@
     "high_capability": "gemma4",
     "adversarial":     "gemma4",
     "cost_optimized":  "magnus-supernova",
-    "sovereign":       "gemma4"
+    "sovereign":       "gemma4",
+    "judge_conflict":  "helix-verdict-qwen"
   },
   "action_map": {
     "bash":        "gemma4",
@@ -33,6 +34,11 @@
     "magnus-supernova": {
       "deployment": "heavylildude/magnus-supernova:latest",
       "label": "Magnus-Supernova (local)",
+      "temperature": 0.0
+    },
+    "helix-verdict-qwen": {
+      "deployment": "helix-verdict-qwen",
+      "label": "Helix verdict lane (qwen3.5:35b-a3b + conflict contract)",
       "temperature": 0.0
     }
   }

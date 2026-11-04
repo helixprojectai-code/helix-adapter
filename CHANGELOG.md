@@ -7,6 +7,62 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Deterministic evidence-conflict detection and judge-lane routing.** `foundry/conflict.py`
+  produces a routing signal from a token-level diff between sources — deliberately not a
+  model, so the decision is reproducible and the receipt can say why a case was routed.
+  `routing.cedar` gains a `judge_conflict` pool plus a `permit` for detected conflicts and a
+  `forbid` preventing any general pool from handling one. `routing.schema` declares
+  `evidence_conflict`, `evidence_conflict_kind` and `evidence_source_count`, and declares
+  the consent/override attributes policies 5 and 6 have referenced since 2026-09-03.
+  Measured on the 40 `R_pair` arms: **40 of 40 flagged, 30 numeric and 10 prose.** A numeric
+  conflict is answerable by inspection — two sources give different values for the same
+  quantity, so the verdict is REFUSAL with no model in the loop. Only prose conflicts are
+  routed to the judge lane.
+
+  Context: on the null-arm v2 set a gpt-oss-120b with a generic prompt scored the
+  conflicting-sources family **13 of 40**; a 35B MoE with an explicit conflict rule scored
+  **38 of 40**. The failure was the prompt, not the model — and three quarters of the family
+  turns out not to need a model at all.
+
+- `tests/test_conflict_routing.py` — 12 tests over the detector and the Cedar route.
+- `tests/test_consent_gate.py` — 10 behavioural tests over the privacy-consent and
+  proportional-security gates. Both directions asserted: inputs that must pass and inputs
+  that must fail.
+
+### Fixed
+
+- **The privacy-consent gate denied callers who had given consent.** The permit required
+  *both* `is_anonymized` and `has_consent` to be present before evaluating the disjunction,
+  so `has_consent: true` with no `is_anonymized` key was refused. The gate failed closed on
+  consent — the one direction it must never fail. It now admits if *either* flag is
+  present-and-true.
+- **The same gate failed OPEN on absent flags.** The forbid dereferenced
+  `context.is_anonymized` before checking presence; Cedar errors on an absent attribute and
+  a policy whose condition errors is skipped, so the forbid never fired on the case its own
+  comment names ("absent consent flag + absent anonymization flag = deny"). It now denies
+  unless one flag is present *and* true.
+- **Neither defect had any test.** The 12 existing tests covered routing, not the consent
+  gate, which is why both survived. Caught by behavioural probing, not by reading the file.
+- **Docstring counts in `conflict.py` corrected.** The first draft claimed "20 differ in
+  their numbers, 18 carry identical numbers, 2 have no numbers in one source". Those came
+  from a set-comparison that normalised away unit suffixes, so `19.3M` and `19.3B` compared
+  equal. The measured split is 30 numeric / 10 prose. The module's own definition of
+  "numeric" contradicted its own count.
+
+### Note
+
+- The claim that the missing schema declarations caused the whole policy file to be rejected
+  — and therefore that the consent gate "never actually ran" — was tested and is **not**
+  what happened. Loading `routing.cedar` against the previous schema returns
+  `validation_error = None`; the file loads and policies 5–7 evaluate. The real load failure
+  was `resource in [...]`, invalid in cedar-python 0.1.4, which policy 5 already documents.
+
+---
+
 ## [1.7.4] — 2026-07-10
 
 ### Added / Changed
