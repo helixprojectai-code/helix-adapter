@@ -16,7 +16,15 @@ import os
 import sys
 from pathlib import Path
 
-from openai import OpenAI
+try:  # a console script must fail as a sentence, never as a traceback (2026-11-05)
+    from openai import OpenAI
+except ModuleNotFoundError as exc:  # pragma: no cover - depends on the environment
+    print(
+        "helix-chat needs the OpenAI client, which a normal install provides.\n"
+        f"  missing module: {exc.name}\n"
+        "  fix: pip install --upgrade helix-adapter    (or, for a manual env: pip install openai)"
+    )
+    sys.exit(1)
 
 from helix_adapter import HelixAdapter
 

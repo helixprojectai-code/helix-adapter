@@ -55,6 +55,20 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **The two commands the README advertises did not work on the install the README gives.**
+  `helix-chat` does `from openai import OpenAI` at module scope, while `openai` was declared
+  only in the `[widget]` extra — so `pip install helix-adapter` then `helix-chat` (the documented
+  first run) raised `ModuleNotFoundError: No module named 'openai'`. Invisible in development
+  because every dev environment has `openai`; total for a new user. `openai` is now a core
+  dependency, and `helix-chat` fails as a sentence rather than a traceback if it is ever absent
+  again. **This is the first item of the retail refocus: the barrier is not the concepts, it is
+  the first command.**
+- **`tests/test_packaging.py` — a guard that console scripts only import declared
+  dependencies.** Written before the fix and run against it: it fails on the pre-fix tree, naming
+  the script, the file and the undeclared module. It reads `pyproject.toml` and the modules by
+  AST and imports nothing, so a rich local environment cannot make it pass. Module-level
+  `try`/`if` bodies are descended into, so wrapping an import in a friendly error message cannot
+  hide it from the check.
 - **The privacy-consent gate denied callers who had given consent.** The permit required
   *both* `is_anonymized` and `has_consent` to be present before evaluating the disjunction,
   so `has_consent: true` with no `is_anonymized` key was refused. The gate failed closed on

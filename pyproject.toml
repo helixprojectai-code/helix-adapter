@@ -33,6 +33,12 @@ classifiers = [
 ]
 dependencies = [
     "cedar_python",
+    # `helix-chat` is a console script this package ships, and it builds an OpenAI-compatible
+    # client. Its dependency therefore belongs here and not in [widget]: the README's own first
+    # command (`pip install helix-adapter`, then `helix-chat`) failed with ModuleNotFoundError
+    # while `openai` lived in an extra. tests/test_packaging.py now fails if any console script
+    # imports something the base install does not provide.
+    "openai",
 ]
 
 [project.urls]
