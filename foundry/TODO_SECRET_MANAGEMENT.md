@@ -35,3 +35,29 @@
 - `foundry_db.py` — Database path configuration (lines 16-18)
 - Docker volume mount: `deploy/core-node/docker-compose.yml`
 
+---
+
+## SHIP GATE — added 2026-11-05
+
+This TODO is **acceptable while Foundry runs on estate hardware it controls**. It is **not**
+acceptable the moment Foundry is offered to anyone outside the estate, and it blocks that day
+regardless of what else is ready.
+
+What "closed" means, minimally — the short-term list, nothing from the Vault column:
+
+1. The key database is `0600` at rest and the volume mount is documented with its owner and mode.
+2. `foundry_auth.py` writes an audit line per validation attempt: timestamp, `node_id`, allow/deny,
+   and the hash prefix only. **Never the key.**
+3. The keygen/rotation procedure is a runbook section a second person could follow.
+4. A key can be revoked without hand-editing SQLite — even a documented `foundry_keygen.py` subcommand
+   is enough.
+
+The medium- and long-term items (Vault, encryption at rest, identity-bound lifecycle) are real work
+and are **not** release blockers. Items 1–4 are the difference between a dev fixture and something a
+client's security reviewer will accept.
+
+**Why this section exists:** the file said "TODO" with no statement of what would make it done, which
+is how a TODO sits open for four months beside a keygen module and becomes invisible. A ship gate
+with a checklist is a record; a TODO is a mood.
+
+
