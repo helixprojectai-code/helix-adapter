@@ -7,7 +7,12 @@ resume, and tamper detection.
 """
 
 import sys
-sys.path.insert(0, "src")
+from pathlib import Path
+
+# Derive the source path from THIS file, not from the current working directory: the old
+# `sys.path.insert(0, "src")` only worked when the script was run from the repository root, and
+# failed with ImportError when invoked by absolute path from anywhere else.
+sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
 from helix_adapter import HelixSession, MerkleTree
 from helix_adapter.store import SQLiteReceiptStore

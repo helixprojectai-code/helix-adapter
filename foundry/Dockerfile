@@ -24,7 +24,11 @@ RUN pip install --no-cache-dir -e ".[widget]"
 # Now the Foundry app itself
 COPY foundry/ ./foundry/
 
-WORKDIR /app/foundry
+# The container runs the package, not the file. `python3 foundry.py` from inside foundry/ worked
+# only because the script's own directory was on sys.path, which is the same accident that made
+# `import foundry` ambiguous (module vs namespace package) and made `pytest tests/` fail at
+# collection. `-m foundry.foundry` is the invocation the test suite now exercises.
+WORKDIR /app
 
 ENV HELIX_DEPLOYMENT=ollama-local
 ENV PYTHONUNBUFFERED=1
@@ -35,4 +39,4 @@ ENV FOUNDRY_KEYS_DB=/root/.helix/foundry_keys.db
 
 EXPOSE 8800
 
-CMD ["python3", "foundry.py", "8800"]
+CMD ["python3", "-m", "foundry.foundry", "8800"]

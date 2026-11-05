@@ -53,10 +53,29 @@ helix-chat = "helix_adapter.chat:main"
 
 [project.optional-dependencies]
 dev = ["pytest", "black", "ruff"]
-widget = ["fastapi", "uvicorn", "openai", "anthropic", "qdrant-client", "sentence-transformers"]
+# pydantic is imported directly by widget/api.py and foundry/foundry.py.
+# It arrives transitively with fastapi today, which is a dependency by luck rather than by
+# declaration — a fastapi release that drops or narrows it would break both files with no change
+# on our side. Declared here so the extra is what it says it is.
+widget = ["fastapi", "uvicorn", "openai", "anthropic", "pydantic", "qdrant-client", "sentence-transformers"]
+# The research trees (`oxford/`, `spacetime/`, `research/`, `CORE/plop-bridge/`) are NOT part of
+# the distributed package — setuptools only looks in src/ — but they live in this repo and their
+# imports must be installable by anyone who wants to run them. Before this extra they were
+# declared nowhere: numpy, matplotlib, pandas, scipy and numba appeared in 20+ files and in no
+# requirements file, so `pip install -e ".[dev,widget]"` could not run the research code.
+research = ["numpy", "matplotlib", "pandas", "scipy", "numba", "pyyaml"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+# `pytest tests/` and `python -m pytest tests/` must resolve the same imports. Without this, the
+# console script puts only `tests/` on sys.path while `-m` additionally puts the current
+# directory there — so `from foundry.units import ...` worked locally and failed in CI with
+# "No module named 'foundry.units'; 'foundry' is not a package". The suite must not depend on
+# how it was invoked.
+pythonpath = ["."]
+testpaths = ["tests"]
 
 [tool.black]
 line-length = 100

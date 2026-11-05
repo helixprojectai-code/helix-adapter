@@ -25,10 +25,6 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from foundry_auth import require_key
-# Sibling module: deterministic evidence-conflict detection. Imported plain (not relative)
-# because foundry.py runs as a script with its own directory on sys.path.
-from conflict import detect_conflict
 from openai import BadRequestError, OpenAI
 from pydantic import BaseModel
 from qdrant_client import QdrantClient
@@ -39,6 +35,9 @@ from helix_adapter import HelixAdapter, HelixSession
 from helix_adapter.drift import compute_drift
 from helix_adapter.markers import extract_claims
 from helix_adapter.store import SQLiteReceiptStore
+
+from .conflict import detect_conflict
+from .foundry_auth import require_key
 
 HERE = Path(__file__).parent
 LEDGER_FILE = HERE / "foundry-ledger.jsonl"

@@ -13,7 +13,7 @@ import argparse
 import secrets
 from datetime import datetime, timezone
 
-from foundry_db import get_conn, hash_key
+from .foundry_db import get_conn, hash_key
 
 
 def generate_key() -> str:

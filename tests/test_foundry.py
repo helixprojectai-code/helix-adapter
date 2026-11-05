@@ -9,29 +9,34 @@ they're an optional extra, not a core dev dependency.
 import importlib
 import os
 import sys
-from pathlib import Path
 
 import pytest
 
 pytest.importorskip("fastapi")
 pytest.importorskip("openai")
 
-FOUNDRY_DIR = Path(__file__).parent.parent / "foundry"
-sys.path.insert(0, str(FOUNDRY_DIR))
+APP_MODULE = "foundry.foundry"
 
 
 @pytest.fixture
 def foundry_module():
-    """Import foundry.py fresh under the default (azure) deployment.
+    """Import the Foundry application fresh under the default (azure) deployment.
 
     Import-time side effects are limited to reading deployments/<name>/models.json
     — no live API calls happen until a route handler actually invokes a model,
     so this is safe to import without real credentials.
+
+    The module is imported as `foundry.foundry`, qualified by its package. Until 2026-11-05 this
+    file put `foundry/` on sys.path at module scope and imported the bare name `foundry` — which
+    (a) resolved to the application file only because that path insert existed, (b) made the bare
+    name mean the directory's namespace package for every OTHER test file collected after this
+    one, and (c) was the reason `pytest tests/` could not import `foundry.units` at all. The
+    path insert is gone; the name is now unambiguous.
     """
     os.environ.setdefault("HELIX_DEPLOYMENT", "azure")
-    if "foundry" in sys.modules:
-        del sys.modules["foundry"]
-    return importlib.import_module("foundry")
+    if APP_MODULE in sys.modules:
+        del sys.modules[APP_MODULE]
+    return importlib.import_module(APP_MODULE)
 
 
 def test_foundry_imports_cleanly(foundry_module):

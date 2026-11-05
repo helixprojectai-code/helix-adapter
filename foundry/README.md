@@ -103,8 +103,12 @@ policies simply won't match, same as any other unset context field.
 
 ## Deploy
 
-    pip install fastapi uvicorn openai helix-adapter
-    python3 foundry.py [port]
+    pip install "helix-adapter[widget]"
+    python3 -m foundry.foundry [port]        # from the repo root, not from inside foundry/
+
+`python3 foundry.py` still happens to work from inside `foundry/`, because the script's own
+directory lands on `sys.path`. That is the accident that made the module name ambiguous, and it is
+no longer the supported invocation — the container and the tests both use `-m foundry.foundry`.
 
 Set deployment and API key:
 

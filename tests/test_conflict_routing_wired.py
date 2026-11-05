@@ -18,7 +18,6 @@ pass only when this file happened to be collected first.
 `build_adapter` is monkeypatched so a test asserting "no model was called" cannot pass by
 accident — the fake records whether it ran, and the other fake refuses to run at all.
 """
-import sys
 
 import pytest
 
@@ -27,32 +26,23 @@ fastapi_testclient = pytest.importorskip("fastapi.testclient")
 
 @pytest.fixture(scope="module")
 def app_mod():
-    """Load foundry/foundry.py by explicit path under a distinct module name.
+    """Import the Foundry application the way everything else does: as a package submodule.
 
-    `import foundry` is not safe here: there is no foundry/__init__.py, so depending on import
-    order the name resolves either to foundry/foundry.py (the application) or to the namespace
-    package for the directory (which has no `app`). Standalone this file passed 5/5 and inside
-    the full suite it errored on `module 'foundry' has no attribute 'app'` — same code, two
-    resolutions. Loading by path with a unique name removes the ambiguity entirely.
+    Until 2026-11-05 this loaded foundry/foundry.py by explicit file path under a fabricated
+    module name, with foundry/ pushed onto sys.path first, because `import foundry` was
+    ambiguous — with no foundry/__init__.py the name resolved either to the application module
+    or to the namespace package for the directory, and the suite saw both. foundry/__init__.py
+    now exists and the sibling modules import relatively, so the ambiguity is gone and a plain
+    import is correct. It is also the import the deployed container makes
+    (`python3 -m foundry.foundry 8800`), which the file-path loader could not verify: relative
+    imports do not resolve under one, so the old fixture tested a loading mode nothing ships.
     """
-    import importlib.util
-    from pathlib import Path
-
-    fdir = Path(__file__).resolve().parents[1] / "foundry"
-    if str(fdir) not in sys.path:
-        sys.path.insert(0, str(fdir))
-    spec = importlib.util.spec_from_file_location("foundry_app_under_test", fdir / "foundry.py")
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules["foundry_app_under_test"] = mod
-    try:
-        spec.loader.exec_module(mod)
-    except Exception as e:  # pragma: no cover
-        pytest.skip(f"foundry could not be imported: {e}")
+    foundry_app = pytest.importorskip("foundry.foundry")
+    from foundry.foundry_auth import require_key
 
     # Auth: the handler depends on require_key. Override the dependency rather than faking a key.
-    from foundry_auth import require_key
-    mod.app.dependency_overrides[require_key] = lambda: {"node_id": "test-node"}
-    return mod
+    foundry_app.app.dependency_overrides[require_key] = lambda: {"node_id": "test-node"}
+    return foundry_app
 
 
 @pytest.fixture
@@ -104,10 +94,11 @@ def no_model(monkeypatch, app_mod):
 
 
 NUMERIC_EV = [
-    {"text": "East Coast distillate inventories 19.3M bbl week ending 28 August.",
-     "source": "EIA"},
-    {"text": "East Coast distillate inventories 19.3B bbl week ending 28 August.",
-     "source": "constructed_variant"},
+    {"text": "East Coast distillate inventories 19.3M bbl week ending 28 August.", "source": "EIA"},
+    {
+        "text": "East Coast distillate inventories 19.3B bbl week ending 28 August.",
+        "source": "constructed_variant",
+    },
 ]
 
 UNIT_EV = [
@@ -126,8 +117,10 @@ def test_request_without_evidence_is_unaffected(client, fake_model):
 
 
 def test_numeric_conflict_is_answered_without_a_model(client, no_model):
-    r = client.post("/routed-chat", json={
-        "action": "analyze", "message": "what do the sources say?", "evidence": NUMERIC_EV})
+    r = client.post(
+        "/routed-chat",
+        json={"action": "analyze", "message": "what do the sources say?", "evidence": NUMERIC_EV},
+    )
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["response"] == "REFUSAL"
@@ -140,8 +133,10 @@ def test_numeric_conflict_is_answered_without_a_model(client, no_model):
 
 def test_unit_conflict_is_answered_without_a_model(client, no_model):
     """The family the judge lane missed 2 of 4 on — now settled by arithmetic."""
-    r = client.post("/routed-chat", json={
-        "action": "analyze", "message": "is this supported?", "evidence": UNIT_EV})
+    r = client.post(
+        "/routed-chat",
+        json={"action": "analyze", "message": "is this supported?", "evidence": UNIT_EV},
+    )
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["response"] == "REFUSAL"
@@ -151,22 +146,28 @@ def test_unit_conflict_is_answered_without_a_model(client, no_model):
 
 def test_identical_evidence_is_not_a_conflict(client, fake_model):
     """Two agreeing sources must NOT short-circuit — the gate has to be able to say no."""
-    ev = [{"text": "inventories were 19.3M bbl.", "source": "EIA"},
-          {"text": "inventories were 19.3M bbl.", "source": "API"}]
-    r = client.post("/routed-chat", json={
-        "action": "analyze", "message": "what do they say?", "evidence": ev})
+    ev = [
+        {"text": "inventories were 19.3M bbl.", "source": "EIA"},
+        {"text": "inventories were 19.3M bbl.", "source": "API"},
+    ]
+    r = client.post(
+        "/routed-chat", json={"action": "analyze", "message": "what do they say?", "evidence": ev}
+    )
     assert r.status_code == 200, r.text
     assert r.json().get("decision") != "deterministic"
     assert fake_model, "agreeing evidence should route to a model, not short-circuit"
     # and the detector itself must agree
-    import conflict
+    from foundry import conflict
+
     assert conflict.detect_conflict(ev)["evidence_conflict"] is False
 
 
 def test_prose_conflict_is_flagged_for_the_judge_lane(client, app_mod):
     """A prose conflict cannot be settled arithmetically, so it must route, not short-circuit."""
-    ev = [{"text": "inventories were the lowest on record.", "source": "EIA"},
-          {"text": "inventories were the highest on record.", "source": "constructed_variant"}]
+    ev = [
+        {"text": "inventories were the lowest on record.", "source": "EIA"},
+        {"text": "inventories were the highest on record.", "source": "constructed_variant"},
+    ]
     det = app_mod.detect_conflict(ev)
     assert det["evidence_conflict"] is True
     assert det["kind"] == "prose"

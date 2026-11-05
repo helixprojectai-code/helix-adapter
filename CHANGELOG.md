@@ -55,6 +55,48 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **The package's import layer was resolving two names for one thing, and CI could not collect
+  the suite because of it.** `pytest tests/` — the invocation in `.github/workflows/test.yml` —
+  failed with `ModuleNotFoundError: No module named 'foundry.units'; 'foundry' is not a package`,
+  while `python -m pytest tests/` passed. The difference is that `-m` puts the current directory on
+  `sys.path` and the console script does not, so the suite's result depended on how it was
+  invoked. Behind that: **(a)** `foundry/` had no `__init__.py`, so `import foundry` meant the
+  application module `foundry/foundry.py` or the directory's namespace package depending on import
+  order; **(b)** four modules imported siblings as bare top-level names (`import units`,
+  `from conflict import …`, `from foundry_auth import …`, `from foundry_db import …`), which only
+  resolve when the file's own directory is on the path; **(c)** `conflict.py` performed a
+  `sys.path.insert()` at import time to arrange exactly that, mutating global import state as a
+  side effect of importing a pure-function module; **(d)** `tests/test_foundry.py` inserted
+  `foundry/` on `sys.path` at module scope, which is what made the bare name resolve for every
+  test file collected after it. Fixed by making `foundry` a real package (empty `__init__.py`,
+  documented), converting all four sibling imports to relative ones, deleting the `sys.path`
+  insert, importing the app as `foundry.foundry` in the tests, and pinning the resolution from
+  configuration: `[tool.pytest.ini_options] pythonpath = ["."]`, so both invocations now agree.
+  **CI's exact command passes: 194 tests, zero collection errors.**
+- **`foundry/Dockerfile` ran the module as a script.** `WORKDIR /app/foundry` +
+  `CMD ["python3","foundry.py","8800"]` depended on the script's own directory being on
+  `sys.path` — the same accident as (b) above, and incompatible with relative imports. Now
+  `WORKDIR /app` and `CMD ["python3","-m","foundry.foundry","8800"]`, which is also the import the
+  test suite exercises. `foundry/README.md` updated to match, and to say plainly that the old form
+  still happens to work and is no longer supported.
+- **Undeclared dependencies that only worked by luck.** `pydantic` was imported directly by
+  `widget/api.py` and `foundry/foundry.py` and declared in no extra — it arrived transitively with
+  fastapi, so a fastapi release that narrowed it would have broken both files with no change here.
+  Now declared in `[widget]`. Separately, the research trees (`oxford/`, `spacetime/`, `research/`,
+  `CORE/plop-bridge/`) import numpy, matplotlib, pandas, scipy, numba and pyyaml in 20+ files and
+  declared them nowhere, so `pip install -e ".[dev,widget]"` could not run any of it; there is now
+  a `[research]` extra. **With that extra installed, `CORE/plop-bridge/tests` collects — before
+  this pass its 11 collection errors were `No module named 'numpy'`, not a path problem, and a
+  conftest.py written on the assumption that it WAS a path problem was deleted rather than
+  shipped.**
+- **`e2e_merkle_test.py` only ran from the repository root.** `sys.path.insert(0, "src")` is
+  relative to the current directory; invoked by absolute path it failed with ImportError. Now
+  derived from `__file__`, and verified by running it from `/tmp`.
+- **`tests/test_packaging.py` grew four import-hygiene checks** so none of the above can return:
+  no `sys.path` mutation in shipped code (matched on the callee and resolved through `import sys as
+  _sys` aliases — the first version keyed on the argument text and missed the actual hack), no bare
+  sibling imports, no directory/module name collision without `__init__.py`, and `import foundry`
+  must resolve to a package. Each was run against the pre-fix tree to prove it fires.
 - **The two commands the README advertises did not work on the install the README gives.**
   `helix-chat` does `from openai import OpenAI` at module scope, while `openai` was declared
   only in the `[widget]` extra — so `pip install helix-adapter` then `helix-chat` (the documented

@@ -18,7 +18,8 @@ from datetime import datetime, timezone
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import APIKeyHeader
-from foundry_db import get_conn, hash_key
+
+from .foundry_db import get_conn, hash_key
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.DEBUG)
@@ -36,7 +37,10 @@ def require_key(request: Request, x_api_key: str = Depends(_api_key_header)) -> 
             api_key = auth_header[7:]  # Extract token after "Bearer "
 
     if not api_key:
-        raise HTTPException(status_code=401, detail="X-API-Key header or Authorization: Bearer token required")
+        raise HTTPException(
+            status_code=401,
+            detail="X-API-Key header or Authorization: Bearer token required",
+        )
 
     key_hash = hash_key(api_key)
     conn = get_conn()
@@ -52,7 +56,7 @@ def require_key(request: Request, x_api_key: str = Depends(_api_key_header)) -> 
         if row:
             logger.debug(f"Found in DB: node_id={row['node_id']}")
         else:
-            logger.debug(f"NOT found in DB. Listing all hashes:")
+            logger.debug("NOT found in DB. Listing all hashes:")
             all_rows = conn.execute("SELECT key, node_id FROM api_keys").fetchall()
             for r in all_rows:
                 logger.debug(f"  {r['key'][:16]}... ({r['node_id']})")

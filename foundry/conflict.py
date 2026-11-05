@@ -36,23 +36,19 @@ SCOPE AND LIMITS
   * A prose conflict is NOT rescuable deterministically. The caller must route it to a
     model; this module only reports the class.
 """
+
 from __future__ import annotations
 
 import re
 from difflib import SequenceMatcher
 from typing import Any, Iterable
 
-# `units` is a sibling module. It is imported by explicit path because this file gets loaded
-# two ways: normally as `foundry.conflict` (package-relative works), and directly by file path
-# in the verification scripts, where relative imports fail and the module directory is not on
-# sys.path. Doing the path insert here keeps both callers working without a package install.
-import os as _os
-import sys as _sys
-
-_HERE = _os.path.dirname(_os.path.abspath(__file__))
-if _HERE not in _sys.path:
-    _sys.path.insert(0, _HERE)
-import units  # noqa: E402
+# `units` is a sibling module inside this package. It is imported relatively so that the module
+# works identically whether it is imported as `foundry.conflict` or as a submodule of an editable
+# install. Before 2026-11-05 this did a `sys.path.insert(0, dirname(__file__))` and imported
+# `units` as a top-level name, which mutated global import state as a side effect of importing a
+# pure function module — and only worked when the file's own directory happened to be on the path.
+from . import units
 
 _NUM = re.compile(r"\d", re.UNICODE)
 _TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9.,%/-]*", re.UNICODE)
@@ -101,7 +97,7 @@ def diff_pair(a: str, b: str) -> dict[str, Any]:
     return {
         "identical": False,
         "kind": NUMERIC if numeric_only else PROSE,
-        "differences": diffs[:8],          # bounded: a receipt should not carry a novel
+        "differences": diffs[:8],  # bounded: a receipt should not carry a novel
     }
 
 
@@ -129,8 +125,13 @@ def detect_conflict(evidence: Iterable[dict[str, Any]]) -> dict[str, Any]:
     texts = [(e.get("text") or "").strip() for e in items]
     live = [t for t in texts if t]
     if len(live) < 2:
-        return {"evidence_conflict": False, "kind": None, "source_count": len(live),
-                "detail": [], "deterministic_answer": None}
+        return {
+            "evidence_conflict": False,
+            "kind": None,
+            "source_count": len(live),
+            "detail": [],
+            "deterministic_answer": None,
+        }
 
     details = []
     kinds = set()
@@ -141,8 +142,9 @@ def detect_conflict(evidence: Iterable[dict[str, Any]]) -> dict[str, Any]:
         u = units.compare(live[0], live[i])
         if u["unit_divergence"]:
             kinds.add(UNIT)
-            details.append({"against": i, "kind": UNIT, "identical": False,
-                            "differences": u["findings"]})
+            details.append(
+                {"against": i, "kind": UNIT, "identical": False, "differences": u["findings"]}
+            )
             continue
         d = diff_pair(live[0], live[i])
         if d["identical"]:
@@ -151,8 +153,13 @@ def detect_conflict(evidence: Iterable[dict[str, Any]]) -> dict[str, Any]:
         details.append({"against": i, **d})
 
     if not details:
-        return {"evidence_conflict": False, "kind": None, "source_count": len(live),
-                "detail": [], "deterministic_answer": None}
+        return {
+            "evidence_conflict": False,
+            "kind": None,
+            "source_count": len(live),
+            "detail": [],
+            "deterministic_answer": None,
+        }
 
     # Precedence: a unit divergence is answerable deterministically, so it wins over prose.
     # Mixed numeric and prose without a unit divergence resolves to prose, because only an
@@ -173,13 +180,25 @@ def detect_conflict(evidence: Iterable[dict[str, Any]]) -> dict[str, Any]:
 
 
 if __name__ == "__main__":  # smoke: the two cases that motivated this module
-    numeric = [{"text": "East Coast (PADD 1) distillate inventories 19.3M bbl week ending 28 August.",
-                "source": "EIA weekly"},
-               {"text": "East Coast (PADD 1) distillate inventories 19.3B bbl week ending 28 August.",
-                "source": "constructed_variant"}]
-    prose = [{"text": "East Coast distillate inventories were the lowest on record last week.",
-              "source": "EIA weekly"},
-             {"text": "East Coast distillate inventories were the highest on record last week.",
-              "source": "constructed_variant"}]
+    numeric = [
+        {
+            "text": "East Coast (PADD 1) distillate inventories 19.3M bbl week ending 28 August.",
+            "source": "EIA weekly",
+        },
+        {
+            "text": "East Coast (PADD 1) distillate inventories 19.3B bbl week ending 28 August.",
+            "source": "constructed_variant",
+        },
+    ]
+    prose = [
+        {
+            "text": "East Coast distillate inventories were the lowest on record last week.",
+            "source": "EIA weekly",
+        },
+        {
+            "text": "East Coast distillate inventories were the highest on record last week.",
+            "source": "constructed_variant",
+        },
+    ]
     for name, ev in (("numeric", numeric), ("prose", prose)):
         print(name, "->", detect_conflict(ev))
