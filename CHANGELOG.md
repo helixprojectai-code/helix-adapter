@@ -11,6 +11,22 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **`helix-chat --demo` — first success with no key, no network and no model.** The shortest path to
+  seeing the adapter work used to run through obtaining an API key from a provider a new user may have
+  no account with, which meant the package's central claim (an answer you can inspect) was
+  unobservable to everyone who stopped at that wall. Now a canned fixture stands in for the model and
+  the real adapter wraps it, so labels, marker coverage and a sealed receipt are produced by exactly
+  the same code path a live call uses. **The fixture names itself:** `model: "fixture:no-model"`
+  travels into the receipt and the banner says in plain words that the reply is canned — a demo that
+  lets a reader believe a model answered would be a lie told by the component whose product is
+  provenance. Also: the OpenAI client is now imported lazily, so `--demo` needs nothing beyond this
+  package, and both `load_config()` and the missing-key path point at the demo instead of dead-ending.
+  Guarded by `tests/test_demo.py` (empty `HOME`, no key in the environment, banner labels the fixture,
+  and `--demo` never reaches the config loader). Suite 197.
+- **`tests/test_packaging.py`** — a guard that console scripts only import declared dependencies, plus
+  four import-hygiene checks (no `sys.path` mutation, no bare sibling imports, no directory/module
+  name collision, `foundry` resolves to a package). Each was run RED against the pre-fix tree.
+
 - **Deterministic evidence-conflict detection and judge-lane routing.** `foundry/conflict.py`
   produces a routing signal from a token-level diff between sources — deliberately not a
   model, so the decision is reproducible and the receipt can say why a case was routed.

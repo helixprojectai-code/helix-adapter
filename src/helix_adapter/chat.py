@@ -7,7 +7,8 @@
 
 Reads ~/.helix/config.json and starts a chat session.
 Usage:
-    helix-chat
+    helix-chat --demo            # no key, no network: the adapter over a canned fixture
+    helix-chat                   # interactive, against the configured backend
     helix-chat "one-shot question"
 """
 
@@ -15,16 +16,6 @@ import json
 import os
 import sys
 from pathlib import Path
-
-try:  # a console script must fail as a sentence, never as a traceback (2026-11-05)
-    from openai import OpenAI
-except ModuleNotFoundError as exc:  # pragma: no cover - depends on the environment
-    print(
-        "helix-chat needs the OpenAI client, which a normal install provides.\n"
-        f"  missing module: {exc.name}\n"
-        "  fix: pip install --upgrade helix-adapter    (or, for a manual env: pip install openai)"
-    )
-    sys.exit(1)
 
 from helix_adapter import HelixAdapter
 
@@ -34,12 +25,34 @@ CONFIG_PATH = HELIX_DIR / "config.json"
 
 def load_config() -> dict:
     if not CONFIG_PATH.exists():
-        print("No config found. Run: helix-setup")
+        print("No config found.")
+        print("  To see the adapter work right now, with no key and no network:  helix-chat --demo")
+        print("  To point it at a real backend:                                  helix-setup")
         sys.exit(1)
     return json.loads(CONFIG_PATH.read_text())
 
 
+def _client(endpoint: str, api_key: str):
+    """Built lazily so `--demo` needs nothing beyond this package installed."""
+    try:
+        from openai import OpenAI
+    except ModuleNotFoundError as exc:  # pragma: no cover - environment dependent
+        print(
+            "helix-chat needs the OpenAI client, which a normal install provides.\n"
+            f"  missing module: {exc.name}\n"
+            "  fix: pip install --upgrade helix-adapter    (or: pip install openai)\n"
+            "  or see it work without any of it: helix-chat --demo"
+        )
+        sys.exit(1)
+    return OpenAI(api_key=api_key, base_url=endpoint)
+
+
 def main():
+    if "--demo" in sys.argv[1:]:
+        from .demo import run_demo
+
+        return run_demo()
+
     config = load_config()
     endpoint = config.get("endpoint", "https://api.deepseek.com/v1")
     model = config.get("model", "deepseek-chat")
@@ -47,9 +60,10 @@ def main():
 
     if not api_key:
         print("No API key found. Set DEEPSEEK_API_KEY or run: helix-setup")
+        print("  …or see the adapter work with no key at all:  helix-chat --demo")
         sys.exit(1)
 
-    client = OpenAI(api_key=api_key, base_url=endpoint)
+    client = _client(endpoint, api_key)
 
     def call_model(messages):
         resp = client.chat.completions.create(

@@ -60,9 +60,20 @@ file writes, API requests — via a declarative `.cedar` policy file. Fail-close
 ## Install
 
 ```bash
-# Core (Cedar included)
 pip install helix-adapter
+```
 
+**Then see it work — no key, no network, no model:**
+
+```bash
+helix-chat --demo
+```
+
+Three canned exchanges go through the real pipeline: epistemic labels, marker coverage and a sealed
+receipt, with the receipt naming `fixture:no-model` so nothing pretends a model answered. That is the
+whole instrument in fifteen seconds. When you want it against a real backend:
+
+```bash
 # With FastAPI, uvicorn, and OpenAI client
 pip install "helix-adapter[widget]"
 
