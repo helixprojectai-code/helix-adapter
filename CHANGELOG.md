@@ -71,6 +71,24 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **The key store's fallback invented an empty database instead of failing.** `foundry_db.DB_PATH` fell
+  back to `~/helix/keys/foundry_keys.db` when `FOUNDRY_KEYS_DB` was unset — a directory nothing in the
+  deployment creates. So a bare-metal run did not error: it opened *and created* a fresh empty store,
+  in which every issued key reads as invalid, and the operator would mint new keys against a file
+  nothing else was using. The default is now `~/.helix/foundry_keys.db`, the same relative path the
+  container uses under the foundry user's home, so the two cannot silently diverge; an empty
+  `FOUNDRY_KEYS_DB=` falls back the same way rather than resolving to the current directory.
+  `foundry_auth.py`'s docstring carried the same stale path and is corrected.
+- **Three stale key stores found on the estate, parked, not deleted.** One key each, dated 2026-06-30
+  and 2026-07-15, all mode `0644`: `~/helix/keys/foundry_keys.db` and `~/helix/keys/foundry_keys.db.broken`
+  on helixclaw, and `/mnt/workdisk/foundry/foundry_keys.db.broken` beside the *live* store on core. All
+  three are now under `parked/` at `0600` with their dates in the filename. Keys are stored as SHA-256
+  hashes, so a read of a stale store yields no usable key — this is a permissions defect, not a breach.
+  The live store (11 keys, `0600`) was not touched. Recorded in `foundry/TODO_SECRET_MANAGEMENT.md`,
+  which also gained the layout and which of its own four gates are now partly closed.
+- **`tests/test_key_store_path.py`** guards the default: reloads the module with the variable absent,
+  set and empty, and fails if the legacy `helix/keys` path returns. Suite 200.
+
 - **The package's import layer was resolving two names for one thing, and CI could not collect
   the suite because of it.** `pytest tests/` — the invocation in `.github/workflows/test.yml` —
   failed with `ModuleNotFoundError: No module named 'foundry.units'; 'foundry' is not a package`,

@@ -3,8 +3,10 @@
 
 """API key authentication for Helix Foundry.
 
-Key store: ~/helix/keys/foundry_keys.db (SQLite, WAL mode)
-Header:    X-API-Key: hx-<hex>
+Key store: ~/.helix/foundry_keys.db (SQLite, WAL mode) — FOUNDRY_KEYS_DB overrides the location;
+           the container uses /root/.helix/foundry_keys.db, the same path under the foundry user's
+           home. Keys are stored as SHA-256 hashes, never in the clear.
+Header:    X-API-Key: <key>
 
 Usage:
     from foundry_auth import require_key
