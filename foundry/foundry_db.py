@@ -39,8 +39,40 @@ def hash_key(raw_key: str) -> str:
     return hashlib.sha256(raw_key.encode()).hexdigest()
 
 
+def _secure_mode(path: Path, mode: int) -> None:
+    """Best-effort chmod: a no-op where POSIX modes do not apply, never an error."""
+    try:
+        os.chmod(path, mode)
+    except (OSError, NotImplementedError):  # pragma: no cover - platform dependent
+        pass
+
+
+def secure_store_files() -> None:
+    """Tighten the key store and its SQLite sidecars to owner-only.
+
+    WHY THIS EXISTS (2026-11-09): the store itself was 0600 on the estate, but SQLite in WAL mode
+    also writes `<db>-wal` and `<db>-shm` beside it, and those were created with the process umask —
+    0644 on a stock box. Those files carry the same pages as the database, so for a key store they
+    carry the key hashes. The live finding on core was a `foundry_keys.db.broken-shm` at 0644,
+    32,768 bytes, sitting beside a 0600 database: the permissions fix had been applied to the file
+    someone remembered and not to the files SQLite made for it.
+
+    Call this after copying or archiving a store too — a parked copy keeps whatever mode it had.
+    """
+    for path in (
+        DB_PATH,
+        DB_PATH.with_name(DB_PATH.name + "-wal"),
+        DB_PATH.with_name(DB_PATH.name + "-shm"),
+    ):
+        if path.exists():
+            _secure_mode(path, 0o600)
+    if DB_PATH.parent.exists():
+        _secure_mode(DB_PATH.parent, 0o700)
+
+
 def get_conn() -> sqlite3.Connection:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    _secure_mode(DB_PATH.parent, 0o700)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
@@ -55,4 +87,6 @@ def get_conn() -> sqlite3.Connection:
         )
     """)
     conn.commit()
+    # Touched after the first write, because that is when SQLite creates -wal and -shm.
+    secure_store_files()
     return conn

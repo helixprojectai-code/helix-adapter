@@ -4,9 +4,13 @@
 
 """Foundry API key management CLI.
 
-python3 foundry_keygen.py --node hermes [--note "Hermes inference node"]
-python3 foundry_keygen.py --list
-python3 foundry_keygen.py --revoke hx-<hex>
+Run as a module — the relative import means the script form does not work:
+
+    python -m foundry.foundry_keygen --node hermes [--note "Hermes inference node"]
+    python -m foundry.foundry_keygen --list
+    python -m foundry.foundry_keygen --revoke hx-<hex>
+
+See foundry/TODO_SECRET_MANAGEMENT.md §2 for the create/rotate/revoke runbook.
 """
 
 import argparse
@@ -37,13 +41,16 @@ def cmd_create(node_id: str, note: str) -> None:
 
 def cmd_revoke(key: str) -> None:
     conn = get_conn()
-    cur = conn.execute("UPDATE api_keys SET revoked = 1 WHERE key = ?", (hash_key(key),))
+    key_hash = hash_key(key)
+    row = conn.execute("SELECT node_id FROM api_keys WHERE key = ?", (key_hash,)).fetchone()
+    cur = conn.execute("UPDATE api_keys SET revoked = 1 WHERE key = ?", (key_hash,))
     conn.commit()
     conn.close()
     if cur.rowcount == 0:
-        print(f"Key not found: {key}")
+        # Never echo the presented key: this output lands in shell history and terminal scrollback.
+        print(f"Key not found (hash {key_hash[:12]})")
     else:
-        print(f"Revoked: {key}")
+        print(f"Revoked: node '{row['node_id']}' key {key_hash[:12]}")
 
 
 def cmd_list() -> None:
