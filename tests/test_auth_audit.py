@@ -2,23 +2,23 @@
 
 WHY THIS FILE EXISTS
 
-`foundry/foundry_auth.py` used to call `logging.basicConfig(level=DEBUG)` at import — forcing DEBUG on
-the root logger of whatever process imported it — and then wrote two things to that DEBUG stream:
+`foundry/foundry_auth.py` used to call `logging.basicConfig(level=DEBUG)` at import — forcing DEBUG
+on the root logger of whatever process imported it — and then wrote two things to that stream:
 
     logger.debug(f"Presented key: {api_key[:8]}...")
     logger.debug(f"Hash: {key_hash[:16]}...")
 
 and, when the presented key did not match, every hash and node_id in the store.
 
-Eight characters of a 128-bit token is a third of the entropy in a log file, and the enumeration turns
-a log into a shopping list. The ship gate in `foundry/TODO_SECRET_MANAGEMENT.md` asks for the opposite:
-one audit line per attempt carrying the verdict, the node, a hash prefix and nothing else.
+Eight characters of a 128-bit token is a third of the entropy in a log file, and the enumeration
+turns a log into a shopping list. The ship gate in `foundry/TODO_SECRET_MANAGEMENT.md` asks for the
+opposite: one audit line per attempt carrying the verdict, the node, a hash prefix and nothing else.
 
-The second half of this file is the permissions half. The store was 0600 on the estate, but SQLite in
-WAL mode also writes `<db>-wal` and `<db>-shm` beside it, and those were created with the process umask
-— 0644 on a stock box — carrying the same pages as the database. A 32,768-byte `-shm` at 0644 was
-sitting beside a 0600 store on core when this was written: the fix had been applied to the file someone
-remembered, not the files SQLite made for it.
+The second half of this file is the permissions half. The store was 0600 on the estate, but SQLite
+in WAL mode also writes `<db>-wal` and `<db>-shm` beside it, and those were created with the process
+umask — 0644 on a stock box — carrying the same pages as the database. A 32,768-byte `-shm` at 0644
+was sitting beside a 0600 store on core when this was written: the fix had been applied to the file
+someone remembered, not the files SQLite made for it.
 """
 
 import importlib
@@ -108,9 +108,9 @@ def test_miss_does_not_enumerate_the_store(store, caplog):
 def test_import_does_not_configure_the_root_logger():
     """Importing the auth module must not change the application's logging configuration.
 
-    Checked in a fresh interpreter on purpose: inside pytest the root logger already has handlers, so
-    `basicConfig()` is a no-op there and an in-process assertion is blind to it — this test passed
-    against the reintroduced bug until it was moved out of process.
+    Checked in a fresh interpreter on purpose: inside pytest the root logger already has handlers,
+    so `basicConfig()` is a no-op there and an in-process assertion is blind to it — this test
+    passed against the reintroduced bug until it was moved out of process.
     """
     script = (
         "import logging, sys\n"
@@ -129,8 +129,9 @@ def test_import_does_not_configure_the_root_logger():
         env={**os.environ, "PYTHONPATH": os.getcwd()},
     )
     assert proc.returncode == 0, (
-        "importing foundry_auth changed the root logger; a library must not own the application's "
-        f"logging configuration — that is how DEBUG key material reached a log. {proc.stderr.strip()}"
+        "importing foundry_auth changed the root logger; a library must not own the "
+        f"application's logging configuration — that is how DEBUG key material reached a log. "
+        f"{proc.stderr.strip()}"
     )
 
 
@@ -260,8 +261,6 @@ def test_secure_store_files_repairs_a_loose_archive_copy(store, tmp_path):
     os.chmod(copy_path, 0o644)
 
     # point the module at the copy and repair
-    import importlib as _il
-
     fdb = store["fdb"]
     original = fdb.DB_PATH
     try:
