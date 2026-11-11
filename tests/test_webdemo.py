@@ -16,8 +16,6 @@ test except in the one integration test that runs the real demo adapter.
 
 import re
 
-import pytest
-
 from helix_adapter.webdemo import (
     LABEL_MEANINGS,
     build_exchanges,
@@ -212,9 +210,22 @@ def test_the_rendered_page_from_the_real_adapter_is_self_contained():
     assert "<iframe" not in html.lower()
 
 
-@pytest.mark.parametrize("needle", ["helix-chat --demo", "pip install"])
-def test_the_page_tells_a_reader_how_to_run_it_themselves(needle):
-    assert needle in render_demo_page([_exchange()])
+def test_the_page_does_not_offer_a_command_the_published_package_cannot_run():
+    """The footer used to say `pip install helix-adapter` then `helix-chat --demo`.
+
+    Checked against the artefact a stranger actually gets (PyPI 1.7.5, in a clean venv): that
+    release ships no demo mode, and its `helix-chat` entry point raises ModuleNotFoundError on
+    `openai` for a bare install — so the instruction was false for every reader. The library itself
+    does work, so the page now claims the pipeline and says demo mode is not released yet.
+
+    This test holds the honest version in place: the claim a reader CAN check is present, the one
+    they cannot is absent.
+    """
+    page = flat(render_demo_page([_exchange()]))
+    assert "pip install helix-adapter" in page
+    assert "not in the published release yet" in page
+    assert "helix-chat --demo" not in page, "that command is not in the published package"
+    assert "apache-2.0" in page
 
 
 # ---------------------------------------------------- the receipt claim is true, not decorative

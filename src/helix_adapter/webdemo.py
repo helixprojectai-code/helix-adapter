@@ -303,9 +303,11 @@ hypothesis, unknown or conclusion, with a sealed receipt behind it.">
   {"".join(blocks)}
 
   <div class="next">
-    <p><strong>Run it yourself.</strong> The same pipeline, on your machine, with no account:
-    <code>pip install helix-adapter</code> then <code>helix-chat --demo</code>. Point it at a real
-    backend with <code>helix-setup</code>.</p>
+    <p><strong>What this is.</strong> The pipeline on this page — the epistemic markers, the drift
+    measurement, the sealed receipts — is the open-source <code>helix-adapter</code> package
+    (<code>pip install helix-adapter</code>, Apache-2.0). The demo mode that produced this page is
+    not in the published release yet; it ships with the next one, and it needs no key and no
+    network.</p>
     <p>Why this matters: an answer you can point at is an answer that can be argued with.
     That is the whole product — and it is what an AI-governance audit is looking for.</p>
   </div>
