@@ -11,6 +11,20 @@ Measured against the real 40 `R_pair` arms, this detector flags 40 of 40: **30 n
 2 prose.** Three quarters of the family is arithmetic and settles with no model at all; only
 the 2 prose conflicts are left to a judge lane.
 
+**That measurement holds on phrase-parallel record-versus-record arms, which is what `R_pair`
+is. It did not transfer to claim-versus-record arms** — corrected 2026-11-05 and fixed
+2026-11-11. In a claim sentence one side carries framing the other lacks ("The catalogue
+records …"), and the detector counted that framing as a prose difference, so a pair whose only
+substantive difference was a number read as PROSE. Classification is now on the **substantive**
+diff: an unmatched word is structural, a value against a different value is a numeric
+substitution, and only a word against a different word is a prose contradiction.
+Re-measured on the 56 frozen USGS second-domain arms
+(`~/ops/records/artifacts/denis_freeze_2026-11-05/classify_substantive_2026-11-11.py`):
+`C_num_contradicting` **0/11 → 11/11 settled numerically**, with **0/11** false positives on
+`C_num_same_value`, `0/11` on `A_supported` and `0/11` on `C_noise_no_quantity`. What it still
+does not settle is `D_distorting` (0 of 11) — a claim distorted without a value swap is prose,
+and prose goes to a model.
+
 The **unit** class was added 2026-11-04 after the diagnostic judge lane missed 2 of the 4
 `unit_swap` arms, treating "11.7M b/d" as matching "11.7M barrels per week". Its explanation
 payload showed the mechanism; `foundry/units.py` now catches it by converting both to a
@@ -31,8 +45,11 @@ and auditable, and the receipt can say why a case went to the judge lane.
 SCOPE AND LIMITS
   * Two sources only. More than two is treated pairwise against the first; that is a
     simplification and is stated rather than hidden.
-  * "Numeric" means the differing tokens contain digits after normalisation. 19.3M against
-    19.3B is numeric (the scale suffix differs). A changed adjective is prose.
+  * "Numeric" means the substantive difference is a value swapped for a different value.
+    19.3M against 19.3B is numeric (the scale suffix differs). A changed adjective is prose.
+  * A word present on ONE side only is framing, not a difference of substance — but a value
+    present on one side only is added information, not a contradicting value, so it does not
+    settle the pair either.
   * A prose conflict is NOT rescuable deterministically. The caller must route it to a
     model; this module only reports the class.
 """
@@ -66,15 +83,49 @@ def _has_digit(tok: str) -> bool:
     return bool(_NUM.search(tok))
 
 
+def _bare(tok: str) -> str:
+    """Token identity ignoring trailing punctuation, so `depth.` and `depth` are one word."""
+    return tok.rstrip(".,;:")
+
+
+def _substantive(tag: str, left: list[str], right: list[str]) -> tuple[bool, bool]:
+    """Split one opcode into (value_swap, word_contradiction).
+
+    A token that appears on ONE side only is structural: the two sources are framed
+    differently, they are not contradicting each other. A token both sides carry (modulo
+    trailing punctuation) is structural too — that is re-ordering. What survives is the
+    substantive difference: a number against a different number is a value swap, a word
+    against a different word is a change of claim.
+
+    This is the correction of 2026-11-05. Before it, every differing token had to carry a
+    digit, so the framing words of a claim sentence ("The catalogue records …") made a
+    genuinely numeric pair read as prose, and one `replace` opcode can carry both the framing
+    and the value.
+    """
+    if tag in ("delete", "insert"):
+        return False, False
+    lset = {_bare(t) for t in left}
+    rset = {_bare(t) for t in right}
+    only_l = [t for t in left if _bare(t) not in rset]
+    only_r = [t for t in right if _bare(t) not in lset]
+    value_swap = any(_has_digit(t) for t in only_l) and any(_has_digit(t) for t in only_r)
+    word_contradiction = any(not _has_digit(t) for t in only_l) and any(
+        not _has_digit(t) for t in only_r
+    )
+    return value_swap, word_contradiction
+
+
 def diff_pair(a: str, b: str) -> dict[str, Any]:
     """Compare two source texts and classify any disagreement.
 
     Returns {"identical": bool, "kind": "numeric"|"prose"|None, "differences": [...]}.
 
-    `kind` is NUMERIC when every differing token on either side carries a digit, PROSE when
-    at least one differing token does not. Mixed differences are reported as PROSE because
-    a prose difference cannot be settled by arithmetic, and the conservative answer routes
-    it to a model rather than deciding it locally.
+    `kind` is NUMERIC when the substantive difference is a value swapped for a different value
+    and nothing else contradicts, and PROSE when any word is swapped for a different word — or
+    when no value is swapped at all, since there is then nothing arithmetic to settle. Unmatched
+    framing is not a difference of substance: one source saying more, or saying it in different
+    words around the same quantity, does not make the pair a prose conflict. Mixed differences
+    still read PROSE, because only a purely arithmetic difference may be settled locally.
     """
     ta, tb = _tokens(a), _tokens(b)
     if ta == tb:
@@ -82,18 +133,19 @@ def diff_pair(a: str, b: str) -> dict[str, Any]:
 
     sm = SequenceMatcher(a=ta, b=tb, autojunk=False)
     diffs: list[dict[str, Any]] = []
+    value_swap = False
+    contradiction = False
     for tag, i1, i2, j1, j2 in sm.get_opcodes():
         if tag == "equal":
             continue
         left = ta[i1:i2]
         right = tb[j1:j2]
         diffs.append({"op": tag, "a": " ".join(left), "b": " ".join(right)})
+        swap, contra = _substantive(tag, left, right)
+        value_swap = value_swap or swap
+        contradiction = contradiction or contra
 
-    numeric_only = bool(diffs) and all(
-        all(_has_digit(t) for t in d["a"].split()) and all(_has_digit(t) for t in d["b"].split())
-        for d in diffs
-        if d["a"] or d["b"]
-    )
+    numeric_only = value_swap and not contradiction
     return {
         "identical": False,
         "kind": NUMERIC if numeric_only else PROSE,

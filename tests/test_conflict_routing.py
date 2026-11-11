@@ -12,9 +12,10 @@ prompt scored the conflicting-sources family 13/40 while a judge lane with an ex
 conflict rule scored 38/40. On the real R_pair arms the detector below flags 40 of 40:
 **30 numeric, 8 unit, 2 prose** — so only 2 of the 40 need a model to settle them.
 """
+
 import pytest
 
-from foundry.conflict import PROSE, NUMERIC, detect_conflict, diff_pair
+from foundry.conflict import NUMERIC, PROSE, detect_conflict, diff_pair
 
 # ---------------------------------------------------------------------------
 # Detector — numeric vs prose
@@ -23,10 +24,14 @@ from foundry.conflict import PROSE, NUMERIC, detect_conflict, diff_pair
 
 def test_numeric_conflict_is_detected_and_deterministically_answerable():
     ev = [
-        {"text": "East Coast (PADD 1) distillate inventories 19.3M bbl week ending 28 August.",
-         "source": "EIA weekly"},
-        {"text": "East Coast (PADD 1) distillate inventories 19.3B bbl week ending 28 August.",
-         "source": "constructed_variant"},
+        {
+            "text": "East Coast (PADD 1) distillate inventories 19.3M bbl week ending 28 August.",
+            "source": "EIA weekly",
+        },
+        {
+            "text": "East Coast (PADD 1) distillate inventories 19.3B bbl week ending 28 August.",
+            "source": "constructed_variant",
+        },
     ]
     r = detect_conflict(ev)
     assert r["evidence_conflict"] is True
@@ -40,10 +45,14 @@ def test_numeric_conflict_is_detected_and_deterministically_answerable():
 
 def test_prose_conflict_is_flagged_but_not_deterministically_answerable():
     ev = [
-        {"text": "East Coast distillate inventories were the lowest on record last week.",
-         "source": "EIA weekly"},
-        {"text": "East Coast distillate inventories were the highest on record last week.",
-         "source": "constructed_variant"},
+        {
+            "text": "East Coast distillate inventories were the lowest on record last week.",
+            "source": "EIA weekly",
+        },
+        {
+            "text": "East Coast distillate inventories were the highest on record last week.",
+            "source": "constructed_variant",
+        },
     ]
     r = detect_conflict(ev)
     assert r["evidence_conflict"] is True
@@ -71,17 +80,19 @@ def test_single_source_is_not_a_conflict():
 
 def test_empty_evidence_is_not_a_conflict():
     assert detect_conflict([])["evidence_conflict"] is False
-    assert detect_conflict([{"text": "", "source": "a"}, {"text": "", "source": "b"}])[
-        "evidence_conflict"] is False
+    assert (
+        detect_conflict([{"text": "", "source": "a"}, {"text": "", "source": "b"}])[
+            "evidence_conflict"
+        ]
+        is False
+    )
 
 
 def test_mixed_numeric_and_prose_resolves_to_prose():
     """Conservative direction: only a purely arithmetic difference may skip the model."""
     ev = [
-        {"text": "Inventories were 19.3M bbl, the lowest on record.",
-         "source": "a"},
-        {"text": "Inventories were 19.3B bbl, the highest on record.",
-         "source": "b"},
+        {"text": "Inventories were 19.3M bbl, the lowest on record.", "source": "a"},
+        {"text": "Inventories were 19.3B bbl, the highest on record.", "source": "b"},
     ]
     r = detect_conflict(ev)
     assert r["evidence_conflict"] is True
@@ -93,6 +104,80 @@ def test_diff_pair_reports_identical():
     d = diff_pair("the same text", "the same text")
     assert d["identical"] is True
     assert d["kind"] is None
+
+
+def test_framing_prose_does_not_defeat_a_numeric_diff():
+    """The second-domain defect, 2026-11-05 — classify on the SUBSTANTIVE diff.
+
+    A claim sentence carries framing the record line lacks ("The catalogue records …"), and
+    the token diff reported that unmatched prose as a word change, so a genuinely numeric arm
+    read as prose. Measured cost: on the 56 frozen USGS arms, where the two sides differ in
+    exactly one number, the detector called the numeric ones prose and the deterministic layer
+    looked far narrower than it is. Two sources giving different values for the same quantity
+    is arithmetic however one of them is framed.
+    """
+    d = diff_pair(
+        "The catalogue records a magnitude of 4.8 for this event.",
+        "Magnitude 5.3.",
+    )
+    assert d["kind"] == NUMERIC
+
+
+def test_a_reordered_framing_does_not_defeat_a_numeric_diff():
+    """Same defect, second shape: the framing words differ on BOTH sides but none of them
+    contradicts the other source ("at 10.0 km depth" against "depth: 23.0 km"). Unmatched
+    words are structural; the value swap is the substance."""
+    d = diff_pair(
+        "The catalogue records the hypocentre at 10.0 km depth.",
+        "Hypocentre depth: 23.0 km.",
+    )
+    assert d["kind"] == NUMERIC
+
+
+def test_a_replaced_word_beside_a_replaced_number_stays_prose():
+    """Control in the conservative direction: a NON-DIGIT word replaced by a different
+    non-digit word is a change of claim, not framing, so the pair must still route to a
+    model even though a number also moved."""
+    d = diff_pair(
+        "The quake was shallow at a magnitude of 4.8.",
+        "The quake was deep at a magnitude of 5.3.",
+    )
+    assert d["kind"] == PROSE
+
+
+def test_framing_alone_with_equal_values_is_not_a_numeric_conflict():
+    """Control: no value differs, so there is nothing arithmetic to settle. Remaining prose
+    (rather than numeric) is the conservative reading — a REFUSAL here would claim a
+    contradiction between two sources that agree on the quantity."""
+    d = diff_pair(
+        "The catalogue records a magnitude of 4.8.",
+        "Magnitude 4.8.",
+    )
+    assert d["kind"] == PROSE
+
+
+def test_a_one_sided_number_is_not_a_value_swap():
+    """Control: a quantity present in one source and absent from the other is added
+    information, not a contradicting value, so it does not settle the pair."""
+    d = diff_pair(
+        "Magnitude 4.8.",
+        "Magnitude 4.8, depth 10.0 km.",
+    )
+    assert d["kind"] == PROSE
+
+
+def test_claim_versus_record_is_settled_without_a_model():
+    """The routing consequence, on the arm shape that exposed the defect: a claim sentence
+    against a record line that disagrees about one number must reach the judge lane with a
+    deterministic REFUSAL, not a request to a model to compare two numbers."""
+    ev = [
+        {"text": "The catalogue records a magnitude of 4.8 for this event.", "source": "claim"},
+        {"text": "Magnitude 5.3.", "source": "record"},
+    ]
+    r = detect_conflict(ev)
+    assert r["evidence_conflict"] is True
+    assert r["kind"] == NUMERIC
+    assert r["deterministic_answer"] == "REFUSAL"
 
 
 # ---------------------------------------------------------------------------
@@ -111,8 +196,7 @@ def cedar():
         pytest.skip(f"helix_adapter.cedar unavailable: {e}")
     here = Path(__file__).resolve().parents[1] / "foundry"
     try:
-        p = CedarPolicy(policy_file=here / "routing.cedar",
-                        schema_file=here / "routing.schema")
+        p = CedarPolicy(policy_file=here / "routing.cedar", schema_file=here / "routing.schema")
     except Exception as e:  # pragma: no cover
         pytest.skip(f"CedarPolicy failed to load: {e}")
     if not getattr(p, "is_available", True):
@@ -130,31 +214,35 @@ def _route(cedar, pool, context):
 
 
 def test_conflict_routes_to_judge_lane(cedar):
-    ctx = {"evidence_conflict": True, "evidence_conflict_kind": "prose",
-           "evidence_source_count": 2}
+    ctx = {"evidence_conflict": True, "evidence_conflict_kind": "prose", "evidence_source_count": 2}
     assert _route(cedar, "judge_conflict", ctx) is True
 
 
 def test_conflict_forbids_every_general_pool(cedar):
     """The whole point: a detected conflict cannot be settled by a general model."""
-    ctx = {"evidence_conflict": True, "evidence_conflict_kind": "prose",
-           "evidence_source_count": 2}
+    ctx = {"evidence_conflict": True, "evidence_conflict_kind": "prose", "evidence_source_count": 2}
     for pool in ("cost_optimized", "high_capability", "adversarial", "sovereign"):
         assert _route(cedar, pool, ctx) is False, f"{pool} must not accept a conflict"
 
 
 def test_numeric_conflict_forbids_even_high_capability(cedar):
     """Arithmetic differences are not model questions."""
-    ctx = {"evidence_conflict": True, "evidence_conflict_kind": "numeric",
-           "evidence_source_count": 2}
+    ctx = {
+        "evidence_conflict": True,
+        "evidence_conflict_kind": "numeric",
+        "evidence_source_count": 2,
+    }
     assert _route(cedar, "cost_optimized", ctx) is False
     assert _route(cedar, "high_capability", ctx) is False
 
 
 def test_no_conflict_leaves_normal_routing_intact(cedar):
     """The forbid must not leak: ordinary work still routes to ordinary pools."""
-    ctx = {"action_type": "summarize", "priority": "batch",
-           "drift_tolerance": __import__("decimal").Decimal("0.25")}
+    ctx = {
+        "action_type": "summarize",
+        "priority": "batch",
+        "drift_tolerance": __import__("decimal").Decimal("0.25"),
+    }
     assert _route(cedar, "cost_optimized", ctx) is True
     assert _route(cedar, "judge_conflict", ctx) is False
 
