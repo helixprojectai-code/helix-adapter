@@ -26,6 +26,7 @@ WHY BEHAVIOUR AND NOT A GREP
 Grepping the file for `has_consent` proves the token is present. It says nothing about
 whether a caller with consent is admitted. Every test below calls the policy.
 """
+
 import pytest
 
 
@@ -40,8 +41,7 @@ def cedar():
         pytest.skip(f"helix_adapter.cedar unavailable: {e}")
     here = Path(__file__).resolve().parents[1] / "foundry"
     try:
-        p = CedarPolicy(policy_file=here / "routing.cedar",
-                        schema_file=here / "routing.schema")
+        p = CedarPolicy(policy_file=here / "routing.cedar", schema_file=here / "routing.schema")
     except Exception as e:  # pragma: no cover
         pytest.skip(f"CedarPolicy failed to load: {e}")
     if not getattr(p, "is_available", True):
@@ -54,11 +54,16 @@ POOLS = ["high_capability", "cost_optimized", "adversarial", "sovereign", "judge
 
 def _allowed(cedar, context):
     """Pools this context is permitted to use."""
-    return [pool for pool in POOLS
-            if cedar.evaluate(principal='Helix::Agent::"foundry"',
-                              action='Helix::Action::"infer"',
-                              resource=f'Helix::ModelPool::"{pool}"',
-                              context=context).authorized]
+    return [
+        pool
+        for pool in POOLS
+        if cedar.evaluate(
+            principal='Helix::Agent::"foundry"',
+            action='Helix::Action::"infer"',
+            resource=f'Helix::ModelPool::"{pool}"',
+            context=context,
+        ).authorized
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -82,8 +87,7 @@ def test_anonymised_is_admitted(cedar):
 
 
 def test_both_flags_present_and_true_is_admitted(cedar):
-    allowed = _allowed(cedar, {"data_processing": True, "is_anonymized": True,
-                               "has_consent": True})
+    allowed = _allowed(cedar, {"data_processing": True, "is_anonymized": True, "has_consent": True})
     assert "high_capability" in allowed or "cost_optimized" in allowed
 
 
@@ -103,8 +107,9 @@ def test_neither_flag_present_is_denied(cedar):
 
 
 def test_both_flags_false_is_denied(cedar):
-    allowed = _allowed(cedar, {"data_processing": True, "is_anonymized": False,
-                               "has_consent": False})
+    allowed = _allowed(
+        cedar, {"data_processing": True, "is_anonymized": False, "has_consent": False}
+    )
     assert "high_capability" not in allowed
     assert "cost_optimized" not in allowed
 
@@ -137,13 +142,15 @@ def test_override_without_sentinel_is_denied(cedar):
 
 
 def test_override_with_sentinel_is_admitted(cedar):
-    allowed = _allowed(cedar, {"security_override": True,
-                               "exception_justification": "sentinel_approved"})
+    allowed = _allowed(
+        cedar, {"security_override": True, "exception_justification": "sentinel_approved"}
+    )
     assert "high_capability" in allowed or "cost_optimized" in allowed
 
 
 def test_override_with_wrong_justification_is_denied(cedar):
-    allowed = _allowed(cedar, {"security_override": True,
-                               "exception_justification": "self_approved"})
+    allowed = _allowed(
+        cedar, {"security_override": True, "exception_justification": "self_approved"}
+    )
     assert "high_capability" not in allowed
     assert "cost_optimized" not in allowed

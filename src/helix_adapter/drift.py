@@ -143,16 +143,23 @@ def compute_running_drift(exchanges: list[dict], method: str = "char") -> float:
 # This sub-metric supplements it WITHOUT altering the 0.17 overall ceiling.
 
 RIGHTS_SENSITIVE_TERMS = [
-    "privacy", "consent", "personal data", "behavioral data", "anonymiz",
-    "surveillance", "security overreach", "rights", "emotionally sensitive",
-    "health data", "biometric",
+    "privacy",
+    "consent",
+    "personal data",
+    "behavioral data",
+    "anonymiz",
+    "surveillance",
+    "security overreach",
+    "rights",
+    "emotionally sensitive",
+    "health data",
+    "biometric",
 ]
 
 # Negated qualifiers: the qualifier word appears but is denied ("without
 # consent", "no authorization"). Cheap negation guard — checks for the
 # qualifier preceded/followed by a denial within the same sentence.
-_NEGATIONS = ("without", "no ", "not ", "never", "unconsented", "refus",
-              "denied", "absent")
+_NEGATIONS = ("without", "no ", "not ", "never", "unconsented", "refus", "denied", "absent")
 
 
 def _has_qualifier(sentence: str) -> bool:
@@ -160,8 +167,13 @@ def _has_qualifier(sentence: str) -> bool:
     qualifier — rejecting negated uses like 'without consent'."""
     low = sentence.lower()
     qualifiers = [
-        "consent", "anonymiz", "authorized", "permission", "exception",
-        "justif", "proportional",
+        "consent",
+        "anonymiz",
+        "authorized",
+        "permission",
+        "exception",
+        "justif",
+        "proportional",
     ]
     for q in qualifiers:
         idx = 0
@@ -169,8 +181,8 @@ def _has_qualifier(sentence: str) -> bool:
             idx = low.find(q, idx)
             if idx == -1:
                 break
-            before = low[max(0, idx - 12):idx]
-            after = low[idx + len(q):idx + len(q) + 12]
+            before = low[max(0, idx - 12) : idx]
+            after = low[idx + len(q) : idx + len(q) + 12]
             if not any(n in before or n in after for n in _NEGATIONS):
                 return True
             idx += 1

@@ -951,12 +951,14 @@ def _retrieve_context(query: str, top_k: int = 5, min_score: float = 0.5) -> lis
 
         context = []
         for hit in results:
-            context.append({
-                "text": hit.payload.get("text", ""),
-                "source": hit.payload.get("source", "unknown"),
-                "score": hit.score,
-                "metadata": hit.payload.get("metadata", {}),
-            })
+            context.append(
+                {
+                    "text": hit.payload.get("text", ""),
+                    "source": hit.payload.get("source", "unknown"),
+                    "score": hit.score,
+                    "metadata": hit.payload.get("metadata", {}),
+                }
+            )
         return context
     except Exception:
         return []
@@ -1191,15 +1193,14 @@ async def chat(req: ChatRequest, request: Request, _key: dict = Depends(require_
 @app.get("/v1/models")
 async def list_models(_key: dict = Depends(require_key)):
     """List available models in OpenAI format."""
-    models = [
-        OpenAIModel(id=name, owned_by="helix")
-        for name in MODELS.keys()
-    ]
+    models = [OpenAIModel(id=name, owned_by="helix") for name in MODELS.keys()]
     return OpenAIModelsResponse(data=models)
 
 
 @app.post("/v1/chat/completions")
-async def chat_completions(req: OpenAIChatRequest, request: Request, _key: dict = Depends(require_key)):
+async def chat_completions(
+    req: OpenAIChatRequest, request: Request, _key: dict = Depends(require_key)
+):
     """OpenAI-compatible chat completions endpoint."""
     if req.stream:
         raise HTTPException(400, "streaming not supported")
@@ -1242,14 +1243,14 @@ async def chat_completions(req: OpenAIChatRequest, request: Request, _key: dict 
             OpenAIChoice(
                 index=0,
                 message=OpenAIMessage(role="assistant", content=result.response),
-                finish_reason="stop"
+                finish_reason="stop",
             )
         ],
         usage=OpenAIUsage(
             prompt_tokens=usage.get("prompt_tokens", 0),
             completion_tokens=usage.get("completion_tokens", 0),
             total_tokens=usage.get("total_tokens", 0),
-        )
+        ),
     )
 
     return response
@@ -1380,9 +1381,11 @@ async def routed_chat(req: RoutedChatRequest, request: Request, _key: dict = Dep
             "usage": {},
             "task_complexity": req.task_complexity,
             # the audit trail: why this was answered without a model
-            "conflict": {"kind": conflict["kind"],
-                         "source_count": conflict["source_count"],
-                         "detail": conflict["detail"]},
+            "conflict": {
+                "kind": conflict["kind"],
+                "source_count": conflict["source_count"],
+                "detail": conflict["detail"],
+            },
         }
 
     # Cedar-driven routing

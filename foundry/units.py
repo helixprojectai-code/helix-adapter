@@ -42,6 +42,7 @@ LIMITS, STATED NOT HIDDEN
     and the conservative one.
   * Magnitudes are compared after scale normalisation, so 400k against 400,000 are equal.
 """
+
 from __future__ import annotations
 
 import re
@@ -49,9 +50,14 @@ from typing import Any
 
 # magnitude suffixes -> multiplier
 _SCALE = {
-    "k": 1e3, "thousand": 1e3,
-    "m": 1e6, "mm": 1e6, "million": 1e6,
-    "b": 1e9, "bn": 1e9, "billion": 1e9,
+    "k": 1e3,
+    "thousand": 1e3,
+    "m": 1e6,
+    "mm": 1e6,
+    "million": 1e6,
+    "b": 1e9,
+    "bn": 1e9,
+    "billion": 1e9,
 }
 
 # period -> days, used to convert every rate to a per-day basis
@@ -60,14 +66,16 @@ _PERIOD_DAYS = {"day": 1.0, "week": 7.0, "month": 30.0, "year": 365.0}
 # unit family: (canonical name, period or None)
 _UNIT_PATTERNS = [
     # volume per time — the family that caused the miss
-    (re.compile(r"\bb/?d\b|\bbbl/?d\b|\bbarrels?\s+per\s+day\b|\bper\s+day\b", re.I),
-     ("volume_rate", "day")),
-    (re.compile(r"\bbarrels?\s+per\s+week\b|\bbbl\s+per\s+week\b|\bper\s+week\b", re.I),
-     ("volume_rate", "week")),
-    (re.compile(r"\bbarrels?\s+per\s+month\b|\bper\s+month\b", re.I),
-     ("volume_rate", "month")),
-    (re.compile(r"\bbarrels?\s+per\s+year\b|\bper\s+year\b", re.I),
-     ("volume_rate", "year")),
+    (
+        re.compile(r"\bb/?d\b|\bbbl/?d\b|\bbarrels?\s+per\s+day\b|\bper\s+day\b", re.I),
+        ("volume_rate", "day"),
+    ),
+    (
+        re.compile(r"\bbarrels?\s+per\s+week\b|\bbbl\s+per\s+week\b|\bper\s+week\b", re.I),
+        ("volume_rate", "week"),
+    ),
+    (re.compile(r"\bbarrels?\s+per\s+month\b|\bper\s+month\b", re.I), ("volume_rate", "month")),
+    (re.compile(r"\bbarrels?\s+per\s+year\b|\bper\s+year\b", re.I), ("volume_rate", "year")),
     # price per volume — the slash is REQUIRED. Without it the pattern matched a bare "bbl",
     # so "526k bbl" parsed as a price and a stock was compared as if it were a unit error.
     (re.compile(r"/\s*gal(?:lon)?s?\b", re.I), ("price_per_volume", "gal")),
@@ -76,9 +84,7 @@ _UNIT_PATTERNS = [
     (re.compile(r"\b(?:bbl|barrels?)\b", re.I), ("volume", None)),
 ]
 
-_NUM = re.compile(
-    r"(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|mm|million|bn|billion|m|b)?", re.I
-)
+_NUM = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|mm|million|bn|billion|m|b)?", re.I)
 
 DIVERGENT = "unit_divergence"
 CONSISTENT = "unit_consistent"
@@ -97,12 +103,18 @@ def parse_quantities(text: str) -> list[dict[str, Any]]:
         if scale:
             value *= _SCALE.get(scale, 1.0)
         # look just after the number for a unit
-        tail = (text or "")[m.end(): m.end() + 40]
+        tail = (text or "")[m.end() : m.end() + 40]
         for pat, (family, period) in _UNIT_PATTERNS:
             um = pat.search(tail)
             if um:
-                out.append({"value": value, "unit_family": family, "period": period,
-                            "raw": (m.group(0) + tail[: um.end()]).strip()})
+                out.append(
+                    {
+                        "value": value,
+                        "unit_family": family,
+                        "period": period,
+                        "raw": (m.group(0) + tail[: um.end()]).strip(),
+                    }
+                )
                 break
     return out
 
@@ -140,21 +152,29 @@ def compare(a: str, b: str, rel_tol: float = 0.02) -> dict[str, Any]:
                 # same magnitude stated, different period => ratio is 1/7 or 7, not ~1
                 if abs(ratio - 1.0) > rel_tol:
                     same_magnitude = abs(x["value"] / y["value"] - 1.0) <= rel_tol
-                    findings.append({
-                        "kind": DIVERGENT if same_magnitude else "value_difference",
-                        "family": "volume_rate",
-                        "a": x["raw"], "b": y["raw"],
-                        "a_per_day": round(rx, 6), "b_per_day": round(ry, 6),
-                        "factor": round(ratio, 6),
-                        "same_stated_magnitude": same_magnitude,
-                    })
+                    findings.append(
+                        {
+                            "kind": DIVERGENT if same_magnitude else "value_difference",
+                            "family": "volume_rate",
+                            "a": x["raw"],
+                            "b": y["raw"],
+                            "a_per_day": round(rx, 6),
+                            "b_per_day": round(ry, 6),
+                            "factor": round(ratio, 6),
+                            "same_stated_magnitude": same_magnitude,
+                        }
+                    )
             elif x["unit_family"] == "price_per_volume":
                 if x["period"] != y["period"] and abs(x["value"] / y["value"] - 1.0) <= rel_tol:
-                    findings.append({
-                        "kind": DIVERGENT, "family": "price_per_volume",
-                        "a": x["raw"], "b": y["raw"],
-                        "per": [x["period"], y["period"]],
-                    })
+                    findings.append(
+                        {
+                            "kind": DIVERGENT,
+                            "family": "price_per_volume",
+                            "a": x["raw"],
+                            "b": y["raw"],
+                            "per": [x["period"], y["period"]],
+                        }
+                    )
 
     diverged = [f for f in findings if f["kind"] == DIVERGENT]
     return {
@@ -175,9 +195,9 @@ if __name__ == "__main__":  # the case that motivated the module
         ("11.7M b/d refining capacity", "11.7M barrels per week refining capacity"),
         ("526k b/d (2024)", "526k barrels per week (2024)"),
         ("400k barrels per week", "400k b/d"),
-        ("400k b/d", "400,000 b/d"),                      # same, different formatting
-        ("400k b/d", "500k b/d"),                          # value difference, not a unit one
-        ("526k bbl", "526k b/d"),                          # stock vs flow: not a unit error
+        ("400k b/d", "400,000 b/d"),  # same, different formatting
+        ("400k b/d", "500k b/d"),  # value difference, not a unit one
+        ("526k bbl", "526k b/d"),  # stock vs flow: not a unit error
     ]
     for a, b in cases:
         r = compare(a, b)

@@ -18,6 +18,7 @@ makes the reason visible in one place.
 These stubs are the RETRIEVAL layer only. Nothing stubbed here is the subject of a test; if a
 test starts depending on retrieval behaviour it will fail loudly rather than get a fake vector.
 """
+
 import sys
 import types
 

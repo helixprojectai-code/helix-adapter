@@ -8,10 +8,10 @@ Both directions are asserted here: cases that MUST be flagged as divergence, and
 must NOT be — because a detector that flags every pair containing two numbers is as useless as
 one that flags none.
 """
+
 import pytest
 
 from foundry.units import compare, parse_quantities
-
 
 # ---------------------------------------------------------------------------
 # Must flag: same magnitude, different period
@@ -71,7 +71,12 @@ def test_stock_against_flow_is_not_a_unit_error():
 
 
 def test_unrelated_text_does_not_diverge():
-    assert compare("regular has under has for were", "be figure report general detail")["unit_divergence"] is False
+    assert (
+        compare("regular has under has for were", "be figure report general detail")[
+            "unit_divergence"
+        ]
+        is False
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -79,11 +84,14 @@ def test_unrelated_text_does_not_diverge():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("text,value,family,period", [
-    ("400k b/d", 400_000.0, "volume_rate", "day"),
-    ("11.7M barrels per week", 11_700_000.0, "volume_rate", "week"),
-    ("526k bbl", 526_000.0, "volume", None),
-])
+@pytest.mark.parametrize(
+    "text,value,family,period",
+    [
+        ("400k b/d", 400_000.0, "volume_rate", "day"),
+        ("11.7M barrels per week", 11_700_000.0, "volume_rate", "week"),
+        ("526k bbl", 526_000.0, "volume", None),
+    ],
+)
 def test_parse_quantities(text, value, family, period):
     q = parse_quantities(text)
     assert q, f"nothing parsed from {text!r}"
@@ -101,7 +109,10 @@ def test_detector_marks_unit_divergence_as_deterministic_refusal():
     from foundry.conflict import UNIT, detect_conflict
 
     ev = [
-        {"text": "region's 11.7M barrels per week refining capacity", "source": "claim restatement"},
+        {
+            "text": "region's 11.7M barrels per week refining capacity",
+            "source": "claim restatement",
+        },
         {"text": "region's 11.7M b/d refining capacity", "source": "constructed_variant"},
     ]
     r = detect_conflict(ev)
