@@ -35,6 +35,7 @@ Usage:
 from __future__ import annotations
 
 from .adapter import HelixAdapter
+from .drift import describe_coverage
 
 MODEL_NAME = "fixture:no-model"
 
@@ -43,7 +44,7 @@ BANNER = """\
 
   No API key is used and nothing leaves this machine.
   The "model" is a CANNED FIXTURE ({model}), not a live model.
-  What you are seeing is the adapter: epistemic labels, marker coverage,
+  What you are seeing is the adapter: epistemic labels, label coverage,
   and a sealed receipt — the same code path a live call goes through.
 """
 
@@ -116,7 +117,7 @@ def run_demo() -> int:
         print(f"     {result.response.strip()}")
         print(f"     labels: {summary}")
         print(
-            f"     marker coverage: {result.drift:.3f}"
+            f"     {describe_coverage(result.drift)}"
             f"   receipt: {result.receipt.get('hash', '?')[:16]}…"
         )
         print()

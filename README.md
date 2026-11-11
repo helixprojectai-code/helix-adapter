@@ -69,7 +69,7 @@ pip install helix-adapter
 helix-chat --demo
 ```
 
-Three canned exchanges go through the real pipeline: epistemic labels, marker coverage and a sealed
+Three canned exchanges go through the real pipeline: epistemic labels, label coverage and a sealed
 receipt, with the receipt naming `fixture:no-model` so nothing pretends a model answered. That is the
 whole instrument in fifteen seconds. When you want it against a real backend:
 
@@ -117,7 +117,7 @@ print(result.receipt)                  # {"exchange_id": ..., "hash": "sha256:..
 ## Multi-Turn — HelixSession
 
 `HelixSession` is the v1.5 surface for conversations. It manages the context window,
-chains receipts across turns, and tracks running marker coverage:
+chains receipts across turns, and tracks running drift (the unlabelled fraction, so lower is better):
 
 ```python
 from helix_adapter import HelixSession, SQLiteReceiptStore

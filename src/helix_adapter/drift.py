@@ -110,6 +110,22 @@ def _char_drift_v2(response: str, claims: list[dict]) -> float:
     return max(0.0, 1.0 - (labeled_chars / total))
 
 
+def describe_coverage(drift: float) -> str:
+    """Render drift for a human, with both numbers named the right way round.
+
+    THE BUG THIS EXISTS TO PREVENT: `compute_drift` returns the fraction of text NOT covered by a
+    marker (``1.0 - labelled_chars/total``), so 0.0 is a perfectly labelled answer and 1.0 is an
+    unlabelled one. Both CLI surfaces printed that number under the words "marker coverage", which
+    told a reader the opposite of the truth — a demo answer with every segment labelled showed
+    "marker coverage 0.000". One formatter, called by both, so the two surfaces cannot drift apart
+    again.
+    """
+    return (
+        f"label coverage {(1.0 - float(drift)) * 100:.1f}%"
+        f"  (drift {float(drift):.3f} = the unlabelled fraction)"
+    )
+
+
 def compute_running_drift(exchanges: list[dict], method: str = "char") -> float:
     """Compute weighted running drift across multiple exchanges.
 

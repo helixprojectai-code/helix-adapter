@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 from helix_adapter import HelixAdapter
+from helix_adapter.drift import describe_coverage
 
 HELIX_DIR = Path.home() / ".helix"
 CONFIG_PATH = HELIX_DIR / "config.json"
@@ -117,7 +118,7 @@ def main():
         for c in result.claims:
             counts[c["label"]] = counts.get(c["label"], 0) + 1
         summary = " · ".join(f"{k} ×{v}" for k, v in sorted(counts.items()))
-        print(f"  [{summary}]  marker coverage {result.drift:.3f}")
+        print(f"  [{summary}]  {describe_coverage(result.drift)}")
 
         # Marker coverage visual
         d = result.drift
