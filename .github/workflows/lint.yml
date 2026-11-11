@@ -19,7 +19,12 @@ jobs:
         python-version: '3.12'
 
     - name: Install linters
-      run: pip install ruff black
+      # PINNED 2026-11-11. Unpinned, this job installs whatever ruff and black shipped that
+      # morning: a new release that widens a default rule (or reformats differently) turns the
+      # job red on code nobody touched, and the failure is indistinguishable from a real one.
+      # The pins here and in `pyproject.toml`'s `dev` extra are the same versions on purpose —
+      # bump both together, and re-run the two checks locally before the bump lands.
+      run: pip install "ruff==0.15.20" "black==26.5.1"
 
     - name: ruff check
       run: ruff check src/ tests/ foundry/

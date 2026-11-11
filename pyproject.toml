@@ -52,7 +52,12 @@ helix-setup = "helix_adapter.setup:main"
 helix-chat = "helix_adapter.chat:main"
 
 [project.optional-dependencies]
-dev = ["pytest", "black", "ruff"]
+# black and ruff are PINNED to the versions `.github/workflows/lint.yml` installs, because two
+# formatters on either side of a release disagree about the same file and the lint job then fails
+# on code nobody touched. Bump both places together. pytest is left unpinned deliberately: it
+# needs to keep working against new test syntax, and a pytest release does not rewrite the tree.
+dev = ["pytest", "black==26.5.1", "ruff==0.15.20"]
+
 # pydantic is imported directly by widget/api.py and foundry/foundry.py.
 # It arrives transitively with fastapi today, which is a dependency by luck rather than by
 # declaration — a fastapi release that drops or narrows it would break both files with no change
