@@ -74,6 +74,11 @@ RECEIPT_FIELDS = (
 )
 PROMPT_PREVIEW = 320
 
+# The canonical address, as the Custodian named it (2026-11-11: "go, project"). The same file is
+# served on helixaiinnovations.ca/chat too, because both vhosts share one dist tree — so the page
+# has to say which one is the address, or the two hosts compete as duplicates of each other.
+CANONICAL_URL = "https://helixprojectai.com/chat/"
+
 
 def escape(text: str) -> str:
     """HTML-escape text for a text node. Quotes are left alone: not in attribute position."""
@@ -215,6 +220,7 @@ def render_demo_page(exchanges: list[dict]) -> str:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>A labelled answer — Helix</title>
+<link rel="canonical" href="{CANONICAL_URL}">
 <meta name="description" content="Every sentence of this answer is marked as fact, inference,
 hypothesis, unknown or conclusion, with a sealed receipt behind it.">
 <style>

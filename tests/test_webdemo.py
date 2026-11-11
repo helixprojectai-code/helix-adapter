@@ -252,3 +252,16 @@ def test_the_prompt_preview_really_is_truncated():
     assert len(full) > PROMPT_PREVIEW, "fixture prompt too short for this test to mean anything"
     assert escape(full) not in page
     assert escape(full[:PROMPT_PREVIEW].replace("\n", " ").strip()) in page
+
+
+# ------------------------------------------------------------ one address, declared by the page
+
+
+def test_the_page_declares_its_canonical_address_exactly_once():
+    """Both vhosts serve this file from one dist tree, so the page must name its own address."""
+    from helix_adapter.webdemo import CANONICAL_URL
+
+    page = render_demo_page([_exchange()])
+    found = re.findall(r'<link rel="canonical" href="([^"]+)">', page)
+    assert found == [CANONICAL_URL], found
+    assert CANONICAL_URL == "https://helixprojectai.com/chat/"
