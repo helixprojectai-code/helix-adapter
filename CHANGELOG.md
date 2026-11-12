@@ -11,6 +11,28 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Per-tenant usage metering with allowance caps.** `foundry/metering.py` accumulates usage per tenant
+  (`node_id` from the key store) in SQLite, one row per UTC calendar period, and `/v1/chat/completions`,
+  `/routed-chat` and `/session/{id}/send` now check the allowance before reaching a model and record the
+  result after. A tenant over its allowance gets **HTTP 402 `allowance_exhausted`** with the period, the
+  usage and the limit — and no model call, which is the property that makes a metered trial safe to open
+  to strangers. Two counters on purpose: `decisions` (every answered request, including the deterministic
+  refusals that spend nothing) for billing, and `model_calls` + token totals for cost control; conflating
+  them would either overbill arithmetic answers or let model spend escape the cap. New `GET /usage`
+  returns the caller's row. Unlimited by default: an install with no allowance configured must not start
+  refusing calls because a billing feature landed. Guarded by `tests/test_metering.py` (14 cases:
+  accumulation, tenant isolation, restart persistence, month and quarter rollover, the exact boundary,
+  whichever-limit-wins) and `tests/test_metering_wired.py` (6 cases driving HTTP, including that a refused
+  call provably never reaches the model). Suite 271.
+- **Two latent suite faults found while wiring the meter.** (1) `tests/test_conflict_routing_wired.py`
+  keyed its auth override on a `require_key` re-imported from `foundry_auth` after `test_auth_audit` had
+  reloaded that module, so the override keyed an object no route used and four tests 401'd — but only when
+  a third file imported the application at collection time, which is why the file passed alone and failed
+  in the suite. It now keys on `foundry_app.require_key`, the object the routes were decorated with.
+  (2) The per-IP rate limiter is process-global, so one file's requests rationed the next file's
+  (a metering test making twelve calls left a routing test failing with 429). `tests/conftest.py` now
+  clears the buckets between tests and points `HELIX_USAGE_DB` at a temp file so tests never write usage
+  rows into a deployed meter.
 - **`helix-chat --demo` — first success with no key, no network and no model.** The shortest path to
   seeing the adapter work used to run through obtaining an API key from a provider a new user may have
   no account with, which meant the package's central claim (an answer you can inspect) was

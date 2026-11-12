@@ -131,6 +131,26 @@ Security and networking options:
     # Widget API: allow cross-origin requests from these origins (comma-separated)
     HELIX_CORS_ORIGINS=https://your-frontend.example.com
 
+Usage metering and allowance caps (off by default — no allowance configured means no refusals):
+
+    # Where the meter lives. Default is foundry/foundry-usage.db beside this file.
+    HELIX_USAGE_DB=/var/lib/helix/usage.db
+
+    # Refuse the request with HTTP 402 once the tenant has spent its period allowance.
+    # Either limit may cap a tenant on its own; whichever is hit first refuses the call.
+    # 0 or unset = unlimited.
+    HELIX_ALLOWANCE_DECISIONS=500
+    HELIX_ALLOWANCE_TOKENS=5000000
+
+    # Billing period: month (default) or quarter.
+    HELIX_METER_PERIOD=month
+
+Usage is counted per tenant (`node_id` from the key store) in UTC calendar periods, and two numbers
+are kept: `decisions` (every answered request, including deterministic refusals that call no model)
+and `model_calls` + tokens (only the requests that spent money). `GET /usage` returns the caller's
+current row and what is left of the allowance. The meter is SQLite so a restart cannot hand anyone a
+fresh allowance.
+
 See `foundry/deployments/<name>/.env.example` for full variable reference.
 
 Systemd service included for persistent deployment.

@@ -38,7 +38,12 @@ def app_mod():
     imports do not resolve under one, so the old fixture tested a loading mode nothing ships.
     """
     foundry_app = pytest.importorskip("foundry.foundry")
-    from foundry.foundry_auth import require_key
+    # Key the override on the object the routes were actually decorated with. Importing require_key
+    # afresh is wrong whenever another module has reloaded foundry_auth (test_auth_audit does): the
+    # reimport yields a new function object while the routes still hold the old one, so the override
+    # is silently ignored and every request 401s — but only when a third file imports the app at
+    # collection time, which is why this passed alone and failed in the suite. Cost an hour.
+    require_key = foundry_app.require_key
 
     # Auth: the handler depends on require_key. Override the dependency rather than faking a key.
     foundry_app.app.dependency_overrides[require_key] = lambda: {"node_id": "test-node"}

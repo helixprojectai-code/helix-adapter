@@ -19,8 +19,35 @@ These stubs are the RETRIEVAL layer only. Nothing stubbed here is the subject of
 test starts depending on retrieval behaviour it will fail loudly rather than get a fake vector.
 """
 
+import os
 import sys
+import tempfile
 import types
+
+import pytest
+
+# --- usage meter ----------------------------------------------------------------
+# The meter is SQLite and its default path is inside foundry/. Without this, any test that drives a
+# request path writes real usage rows into the deployed meter file — test activity showing up in a
+# client's invoice data is the worst possible version of a leaked fixture.
+if not os.environ.get("HELIX_USAGE_DB"):
+    os.environ["HELIX_USAGE_DB"] = os.path.join(tempfile.mkdtemp(prefix="helix-meter-"), "usage.db")
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limiter():
+    """Clear the per-IP request buckets between tests.
+
+    The limiter (20 requests / 60s) is process-global state, so one file's requests ration the next
+    file's. Found when a metering test making twelve calls left a routing test failing with 429 —
+    a coupling between files, not a fault in either. Each test starts with an empty bucket.
+    """
+    yield
+    foundry = sys.modules.get("foundry.foundry")
+    buckets = getattr(foundry, "_rate_buckets", None)
+    if buckets is not None:
+        buckets.clear()
+
 
 # --- qdrant_client ---------------------------------------------------------------
 _qdrant = types.ModuleType("qdrant_client")

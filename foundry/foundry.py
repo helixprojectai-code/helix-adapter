@@ -36,6 +36,7 @@ from helix_adapter.drift import compute_drift
 from helix_adapter.markers import extract_claims
 from helix_adapter.store import SQLiteReceiptStore
 
+from . import metering
 from .conflict import detect_conflict
 from .foundry_auth import require_key
 
@@ -921,6 +922,37 @@ def _check_rate_limit(request: Request) -> None:
             del _rate_buckets[k]
 
 
+# ── Usage metering ──
+# A metered trial is an open spend line unless it is capped, so every request that reaches a model is
+# counted against the tenant before it runs and recorded after it returns. The meter is SQLite, not a
+# process dictionary: a restart must not hand anyone a fresh allowance.
+def _meter_check(key: dict) -> None:
+    """Refuse the call when the tenant has used up its allowance for the period."""
+    verdict = metering.check(key["node_id"])
+    if not verdict["allowed"]:
+        raise HTTPException(
+            402,
+            detail={
+                "error": "allowance_exhausted",
+                "reason": verdict["reason"],
+                "period": verdict["period"],
+                "used": {
+                    "decisions": verdict["used"]["decisions"],
+                    "total_tokens": verdict["used"]["total_tokens"],
+                },
+                "limits": verdict["limits"],
+            },
+        )
+
+
+def _meter_record(key: dict, usage: dict | None, model_call: bool = True) -> None:
+    """Record one answered request. Metering must never break a call the client already paid for."""
+    try:
+        metering.record(key["node_id"], usage=usage, model_call=model_call)
+    except Exception as exc:  # noqa: BLE001 - a meter failure is logged, not raised
+        print(f"[metering] failed to record usage for {key.get('node_id')}: {exc}", file=sys.stderr)
+
+
 # ── RAG Helper Functions ──
 def _embed_text(text: str) -> list[float] | None:
     """Embed text using sentence-transformers."""
@@ -1208,6 +1240,7 @@ async def chat_completions(
         raise HTTPException(400, "messages required")
 
     _check_rate_limit(request)
+    _meter_check(_key)
 
     # Extract the last user message
     user_message = ""
@@ -1252,6 +1285,7 @@ async def chat_completions(
             total_tokens=usage.get("total_tokens", 0),
         ),
     )
+    _meter_record(_key, usage, model_call=True)
 
     return response
 
@@ -1311,6 +1345,7 @@ async def routed_chat_page():
 async def routed_chat(req: RoutedChatRequest, request: Request, _key: dict = Depends(require_key)):
     """Cedar decision mesh routing. Context → Policy evaluation → ModelPool → model."""
     _check_rate_limit(request)
+    _meter_check(_key)
     if not req.message.strip():
         raise HTTPException(400, "message empty")
 
@@ -1363,6 +1398,7 @@ async def routed_chat(req: RoutedChatRequest, request: Request, _key: dict = Dep
             "conflict_detail": conflict["detail"],
         }
         _save_entry(entry)
+        _meter_record(_key, None, model_call=False)
         return {
             "routed_by": "deterministic conflict detection",
             "decision": "deterministic",
@@ -1418,6 +1454,7 @@ async def routed_chat(req: RoutedChatRequest, request: Request, _key: dict = Dep
         "usage": usage,
     }
     _save_entry(entry)
+    _meter_record(_key, usage, model_call=True)
 
     return {
         "routed_by": "Cedar decision mesh",
@@ -1489,6 +1526,27 @@ def _session_stats(session_id: str) -> dict:
     }
 
 
+@app.get("/usage")
+async def usage_meter(_key: dict = Depends(require_key)):
+    """This tenant's usage for the current period, and what is left of the allowance.
+
+    Deliberately narrow: the numbers needed to explain a refusal, and nothing about the supplier's cost.
+    """
+    verdict = metering.check(_key["node_id"])
+    return {
+        "node_id": _key["node_id"],
+        "period": verdict["period"],
+        "used": {
+            "decisions": verdict["used"]["decisions"],
+            "model_calls": verdict["used"]["model_calls"],
+            "total_tokens": verdict["used"]["total_tokens"],
+        },
+        "limits": verdict["limits"],
+        "remaining": verdict["remaining"],
+        "allowed": verdict["allowed"],
+    }
+
+
 @app.post("/session/start")
 async def session_start(
     req: SessionStartRequest, request: Request, _key: dict = Depends(require_key)
@@ -1540,6 +1598,7 @@ async def session_send(
 ):
     """Send a turn to an existing session. Returns JointReceipt fields."""
     _check_rate_limit(request)
+    _meter_check(_key)
     if not req.message.strip():
         raise HTTPException(400, "message empty")
     meta = _assert_session_access(session_id, _key["node_id"])
@@ -1575,6 +1634,8 @@ async def session_send(
         raise HTTPException(422, f"[SAFETY REJECTION] {_content_filter_label(e)}")
     except Exception as e:
         raise HTTPException(502, f"Model call failed: {e}")
+
+    _meter_record(_key, usage, model_call=True)
 
     return {
         "session_id": session_id,
