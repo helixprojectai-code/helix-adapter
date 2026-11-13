@@ -372,6 +372,22 @@ def require_widget_key(x_api_key: str = Depends(_api_key_header)) -> None:
         raise HTTPException(status_code=401, detail="Valid X-API-Key required")
 
 
+_OPERATOR_KEY = os.environ.get("HELIX_OPERATOR_KEY", "")
+
+
+def require_operator_key(x_api_key: str = Depends(_api_key_header)) -> None:
+    """Server-side receipt export is the whole file — every visitor's words — so it is operator-only.
+
+    A visitor exports their own receipts from the page, out of their own browser. This endpoint is
+    closed unless HELIX_OPERATOR_KEY is set, and then it takes that key. Off by default, because the
+    failure mode of forgetting to set it is a public dump of everything anyone typed.
+    """
+    if not _OPERATOR_KEY:
+        raise HTTPException(status_code=403, detail="Receipt export is not public on this deployment")
+    if not x_api_key or not hmac.compare_digest(x_api_key, _OPERATOR_KEY):
+        raise HTTPException(status_code=401, detail="Valid X-API-Key required")
+
+
 # ── In-memory per-IP rate limiter ──────────────────────────────────
 _RATE_LIMIT = int(os.environ.get("HELIX_RATE_LIMIT", "20"))
 _RATE_WINDOW = 60
@@ -469,8 +485,8 @@ def _trial_notice(verdict: dict) -> str:
         parts.append(f"{verdict['global_remaining']} left across all visitors today.")
     parts.append(
         "You are counted by an anonymous cookie: no account, no email, no IP kept. "
-        "Your question and the answer are stored together as a receipt you can inspect and export; "
-        "nothing else is retained."
+        "Your question and the answer are stored together as a receipt you can inspect and export, "
+        "and you see only your own: nothing another visitor types appears on this page."
     )
     return " ".join(parts)
 
@@ -727,7 +743,7 @@ async def get_prompt():
 
 
 @app.get("/receipts")
-async def get_receipts(limit: int = 50):
+async def get_receipts(limit: int = 50, _auth: None = Depends(require_operator_key)):
     return _load_receipts(limit)
 
 
@@ -758,28 +774,14 @@ async def health():
 @app.get("/", response_class=HTMLResponse)
 @app.head("/")
 async def serve_page(request: Request, response: Response):
-    conversation = _load_receipts(10)
-
-    # Format conversation HTML
-    conv_html = ""
-    if conversation:
-        for r in reversed(conversation):
-            claims = r.get("claims", [])
-            claim_pills = " ".join(
-                f'<span class="pill pill-{c["label"].lower()}">{c["label"]}</span>' for c in claims
-            )
-            drift = r.get("drift_score", 0)
-            h = r.get("hash", "")[:12]
-            model = r.get("model", "unknown")
-            user_msg = r.get("user_message", "")
-            resp = r.get("assistant_response", "")
-            conv_html += f"""<div class="exchange">
-    <div class="user-q">You: {_esc(user_msg)}</div>
-    <div class="ai-r">{_esc(resp)}</div>
-    <div class="meta">{_esc(model)} · {claim_pills} · label coverage {100 * (1 - drift):.1f}% · <code>{_esc(h)}…</code></div>
-</div>"""
-    else:
-        conv_html = '<p style="color:var(--text-dim)">No conversations yet.</p>'
+    # The history block never carries another visitor's exchanges. People paste things they should
+    # not paste, so a page that shows one visitor what another typed is a leak with a scoreboard
+    # attached. Each visitor's receipts live in their own browser and replay from there; the
+    # operator reads receipts.jsonl on the box.
+    conv_html = (
+        '<p style="color:var(--text-dim)">Nothing another visitor types ever appears here. '
+        "Your own exchanges are kept in this browser and replayed from it when you come back.</p>"
+    )
 
     # Marker coverage gauge color
     drift = adapter.running_drift()
@@ -804,7 +806,7 @@ async def serve_page(request: Request, response: Response):
     # The compute line names the lane that actually answers. It used to be a hardcoded
     # "deepseek-chat" in the template, which stayed on the page long after the deployment
     # moved to the local ollama lane — the page described compute that never ran.
-    html = html.replace("{{MODEL_LABEL}}", _esc(adapter.model_name))
+    html = html.replace("{{MODEL_LABEL}}", _esc(getattr(adapter, "model_name", "") or "unnamed lane"))
     html = html.replace("{{CONSTITUTIONAL_PROMPT}}", _esc(CONSTITUTIONAL_PROMPT))
 
     # Trial notice and the visitor's cookie, issued on the page load rather than on the first

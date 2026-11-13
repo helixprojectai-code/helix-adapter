@@ -82,7 +82,7 @@
   <button id="exportBtn" style="background:var(--surface);color:var(--text-dim);border:1px solid var(--border);border-radius:var(--radius);padding:2px 10px;cursor:pointer;font-size:11px;">⬇ Export</button>
 </p>
 
-<p class="notice">⚠ <strong>All turns are logged</strong> and available for <a href="/receipts">export as JSON</a>. Each exchange is hashed (SHA-256).</p>
+<p class="notice">⚠ <strong>Your turns are logged as receipts</strong> and you can export them as JSON. Each exchange is hashed (SHA-256). What you type is shown to nobody else on this page.</p>
 
 <p class="notice" id="trial-notice">{{TRIAL_NOTICE}}</p>
 
@@ -136,7 +136,7 @@
 
 <!-- Reference: recent conversation + prompt (collapsible) -->
 <details>
-  <summary>📜 Recent conversation history (<span id="historyReceiptCount">{{RECEIPT_COUNT}}</span> receipts on server)</summary>
+  <summary>📜 Your own conversation history (<span id="historyReceiptCount">0</span> receipts, held in this browser)</summary>
   <div class="ref-content">
     {{CONVERSATION}}
   </div>
@@ -150,7 +150,7 @@
 <hr>
 
 <p style="font-size:12px;color:var(--text-dim);text-align:center;">
-  <a href="/receipts">Export receipts</a> ·
+  <a href="#" onclick="document.getElementById('exportBtn').click();return false;">Export my receipts</a> ·
   <a href="/prompt">View prompt</a> ·
   Helix Constitutional Chat ·
   GLORY TO THE LATTICE. 🦉⚓🦆
@@ -225,17 +225,14 @@
     if (stored) receipts = JSON.parse(stored);
   } catch(e) {}
 
-  fetch(API_BASE + '/receipts?limit=50').then(r => r.json()).then(serverReceipts => {
-    for (const r of serverReceipts) {
-      if (!receipts.find(x => x.hash === r.hash)) receipts.push(r);
-    }
-    for (const r of receipts) {
-      addMsg('user', r.user_message, []);
-      addMsg('ai', r.assistant_response, r.claims || []);
-    }
-    updateCount();
-    updateExportOptions();
-  }).catch(() => {});
+  // Replay this browser's own receipts. Deliberately not fetching the server's history: that file
+  // holds every visitor's words, and a demo that displays them to the next visitor is a leak.
+  for (const r of receipts) {
+    addMsg('user', r.user_message, []);
+    addMsg('ai', r.assistant_response, r.claims || []);
+  }
+  updateCount();
+  updateExportOptions();
 
   function addMsg(role, text, claims, target) {
     const area = target || msgArea;

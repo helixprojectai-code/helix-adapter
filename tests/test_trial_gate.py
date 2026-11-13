@@ -37,6 +37,10 @@ def widget(monkeypatch, tmp_path):
 class _Stub:
     """Stands in for HelixAdapter. ``calls`` proves whether the model was reached."""
 
+    # The page names the lane that answered from the adapter's own label, so the stand-in carries
+    # the attribute the real HelixAdapter has.
+    model_name = "stub lane (trial-gate test)"
+
     def __init__(self, fail: bool = False):
         self.calls = 0
         self.fail = fail
@@ -178,3 +182,45 @@ def test_remaining_counts_are_reported_to_the_page(widget):
     body = _ask(client).json()
     assert body["trial"]["visitor_remaining"] == 1
     assert body["trial"]["global_remaining"] == 2
+
+def test_a_visitor_never_sees_another_visitors_exchange(widget, monkeypatch, tmp_path):
+    """Other visitors' words must not reach the page.
+
+    People paste what they should not paste. This endpoint used to render the last ten receipts into a
+    history block for whoever asked, and the page additionally pulled /receipts on load, so anything
+    one visitor typed was readable by the next. The property worth a test is the negative one.
+    """
+    import json as _json
+
+    marker = "another-visitors-private-note-8f21"
+    receipts = tmp_path / "receipts.jsonl"
+    receipts.write_text(_json.dumps({
+        "exchange_id": "seeded-1",
+        "hash": "a" * 64,
+        "timestamp": 1.0,
+        "model": "some other lane",
+        "user_message": marker,
+        "assistant_response": "an answer that belongs to somebody else",
+        "claims": [{"label": "FACT"}],
+        "drift_score": 0.0,
+    }) + "\n")
+    monkeypatch.setattr(widget, "RECEIPTS_FILE", receipts)
+
+    body = TestClient(widget.app).get("/").text
+    assert marker not in body
+    assert "an answer that belongs to somebody else" not in body
+    assert "Nothing another visitor types ever appears here" in body
+
+
+def test_receipt_export_is_closed_without_an_operator_key(widget, monkeypatch):
+    """The server-side export is the whole file, so its default state is closed."""
+    monkeypatch.setattr(widget, "_OPERATOR_KEY", "")
+    assert TestClient(widget.app).get("/receipts").status_code == 403
+
+
+def test_receipt_export_takes_the_operator_key(widget, monkeypatch):
+    monkeypatch.setattr(widget, "_OPERATOR_KEY", "operator-key-not-a-real-one")
+    client = TestClient(widget.app)
+    assert client.get("/receipts").status_code == 401
+    assert client.get("/receipts", headers={"X-API-Key": "wrong"}).status_code == 401
+    assert client.get("/receipts", headers={"X-API-Key": "operator-key-not-a-real-one"}).status_code == 200
