@@ -7,7 +7,6 @@ they're an optional extra, not a core dev dependency.
 """
 
 import importlib
-import os
 import sys
 
 import pytest
@@ -19,7 +18,7 @@ APP_MODULE = "foundry.foundry"
 
 
 @pytest.fixture
-def foundry_module():
+def foundry_module(monkeypatch):
     """Import the Foundry application fresh under the default (azure) deployment.
 
     Import-time side effects are limited to reading deployments/<name>/models.json
@@ -33,7 +32,10 @@ def foundry_module():
     one, and (c) was the reason `pytest tests/` could not import `foundry.units` at all. The
     path insert is gone; the name is now unambiguous.
     """
-    os.environ.setdefault("HELIX_DEPLOYMENT", "azure")
+    # Scoped, not setdefault: at module scope this leaked HELIX_DEPLOYMENT=azure into every test
+    # file collected afterwards, which is exactly the class of bug the docstring above describes.
+    # monkeypatch puts the environment back when the test ends.
+    monkeypatch.setenv("HELIX_DEPLOYMENT", "azure")
     if APP_MODULE in sys.modules:
         del sys.modules[APP_MODULE]
     return importlib.import_module(APP_MODULE)

@@ -12,3 +12,8 @@ build/
 *.db-shm
 *.db-wal
 foundry/foundry-ledger.jsonl
+# Runtime data, never source: the trial page's own receipts and any deployment env file.
+widget/receipts.jsonl
+.env
+.env.trial
+foundry/deployments/*/.env

@@ -18,14 +18,14 @@ import time
 from pathlib import Path
 
 import uvicorn
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.security import APIKeyHeader
 from openai import OpenAI
 from pydantic import BaseModel
 
-from helix_adapter import CONSTITUTIONAL_PROMPT, HelixAdapter
+from helix_adapter import CONSTITUTIONAL_PROMPT, HelixAdapter, trialgate
 from helix_adapter.drift import compute_drift
 from helix_adapter.markers import extract_claims, validate_response
 
@@ -45,6 +45,59 @@ def _esc(text: str) -> str:
     )
 
 
+def _env_or_file(var: str) -> str:
+    """A key from the environment, falling back to ~/.hermes/.env — the box's standing convention."""
+    val = os.environ.get(var, "")
+    if val:
+        return val
+    env_path = Path.home() / ".hermes" / ".env"
+    if env_path.exists():
+        for line in env_path.read_text().splitlines():
+            line = line.strip()
+            if line.startswith(f"{var}="):
+                candidate = line.split("=", 1)[1].strip().strip("\"'")
+                if candidate and candidate != "***":
+                    return candidate
+    return ""
+
+
+def _deployment_profile() -> dict | None:
+    """The deployment profile named by HELIX_DEPLOYMENT, or None for the built-in default.
+
+    The trial exists so a stranger can see the labels and the receipts on the cheapest lane that will
+    serve them. Which lane that is belongs in `foundry/deployments/<name>/models.json` — where the
+    service already keeps it — rather than hard-coded here, so pinning the trial to a model is a config
+    change a runbook can describe rather than an edit to the page. `HELIX_DEPLOYMENT_DIR` points at a
+    profile directory directly, which is what the tests use.
+    """
+    name = os.environ.get("HELIX_DEPLOYMENT", "").strip()
+    explicit = os.environ.get("HELIX_DEPLOYMENT_DIR", "").strip()
+    if not (name or explicit):
+        return None
+
+    if explicit:
+        path = Path(explicit) / "models.json"
+    else:
+        path = Path(__file__).resolve().parent.parent / "foundry" / "deployments" / name / "models.json"
+    if not path.exists():
+        raise RuntimeError(f"HELIX_DEPLOYMENT={name or explicit!r} names no profile: {path} is missing")
+
+    cfg = json.loads(path.read_text())
+    pool = cfg.get("pool_map") or {}
+    model_id = pool.get("high_capability") or next(iter(pool.values()), None) or next(iter(cfg["models"]))
+    spec = cfg["models"][model_id]
+    return {
+        "model_id": model_id,
+        "deployment": spec.get("deployment", model_id),
+        "label": spec.get("label", model_id),
+        "temperature": spec.get("temperature", 0.0),
+        "endpoint": cfg["endpoint"],
+        "key_env": spec.get("key_env") or cfg.get("key_env", ""),
+        "max_tokens_param": "max_completion_tokens" if cfg.get("azure") else "max_tokens",
+        "profile": name or path.parent.name,
+    }
+
+
 def _load_key() -> str:
     prefix = "DEEPSEEK_API_KEY="
     env_path = Path.home() / ".hermes" / ".env"
@@ -58,36 +111,54 @@ def _load_key() -> str:
     return os.environ.get("DEEPSEEK_API_KEY", "")
 
 
-# Default adapter — Azure Foundry (DeepSeek 4 Pro)
-foundry_client = None
-foundry_key = os.environ.get("AZURE_OPENAI_FOUNDRY_KEY", "")
-env_path = Path.home() / ".hermes" / ".env"
-if not foundry_key and env_path.exists():
-    for line in env_path.read_text().splitlines():
-        line = line.strip()
-        if line.startswith("AZURE_OPENAI_FOUNDRY_KEY="):
-            foundry_key = line.split("=", 1)[1].strip().strip("\"'")
-            break
+# Default adapter — Azure Foundry (DeepSeek 4 Pro), or whatever HELIX_DEPLOYMENT names.
+_PROFILE = _deployment_profile()
 
-if foundry_key:
-    foundry_client = OpenAI(
-        api_key=foundry_key, base_url="https://helix-nodes-resource.openai.azure.com/openai/v1"
+if _PROFILE:
+    _profile_key = _env_or_file(_PROFILE["key_env"]) if _PROFILE["key_env"] else ""
+    if not _profile_key:
+        raise RuntimeError(
+            f"deployment profile {_PROFILE['profile']!r} needs {_PROFILE['key_env'] or 'a key'}; "
+            "set it in the environment or in ~/.hermes/.env"
+        )
+    _client = OpenAI(api_key=_profile_key, base_url=_PROFILE["endpoint"])
+    _model = _PROFILE["deployment"]
+    _temperature = _PROFILE["temperature"]
+    _token_kwarg = _PROFILE["max_tokens_param"]
+    _model_label = f"{_PROFILE['label']} ({_PROFILE['profile']})"
+else:
+    foundry_key = _env_or_file("AZURE_OPENAI_FOUNDRY_KEY")
+    _client = (
+        OpenAI(
+            api_key=foundry_key,
+            base_url="https://helix-nodes-resource.openai.azure.com/openai/v1",
+        )
+        if foundry_key
+        else None
+    )
+    _model = "DeepSeek-V4-Pro" if _client else "deepseek-chat"
+    _temperature = 0.7
+    _token_kwarg = "max_completion_tokens" if _client else "max_tokens"
+    _model_label = "deepseek-4-pro (Azure)" if _client else "deepseek-chat"
+
+
+def _default_model_fn(msgs):
+    """Call the configured lane. Kept as a function so a test can read the model name it would use."""
+    client = _client or OpenAI(api_key=_load_key(), base_url="https://api.deepseek.com/v1")
+    return (
+        client.chat.completions.create(
+            model=_model,
+            messages=msgs,
+            temperature=_temperature,
+            **{_token_kwarg: 4096},
+        )
+        .choices[0]
+        .message.content
     )
 
-adapter = HelixAdapter(
-    model_fn=lambda msgs: (
-        foundry_client or OpenAI(api_key=_load_key(), base_url="https://api.deepseek.com/v1")
-    )
-    .chat.completions.create(
-        model="DeepSeek-V4-Pro" if foundry_client else "deepseek-chat",
-        messages=msgs,
-        temperature=0.7,
-        **({"max_completion_tokens": 4096} if foundry_client else {"max_tokens": 4096}),
-    )
-    .choices[0]
-    .message.content,
-    model_name="deepseek-4-pro (Azure)" if foundry_client else "deepseek-chat",
-)
+
+foundry_client = _client  # kept for callers that reach for the module-level client
+adapter = HelixAdapter(model_fn=_default_model_fn, model_name=_model_label)
 
 # Bypass key for sp:none on compare endpoint — unset = disabled
 COMPARE_BYPASS_KEY = os.environ.get("HELIX_COMPARE_BYPASS_KEY", "")
@@ -353,6 +424,80 @@ def _save_receipt(receipt: dict):
         f.write(json.dumps(receipt, default=str) + "\n")
 
 
+# ── Trial gate (anonymous, opt-in) ─────────────────────────────────
+# Off unless HELIX_TRIAL_COOKIE_SECRET and a cap are set; with the gate on, a visitor gets a signed
+# cookie, both ceilings are checked before the model is called, and the answer is counted after it
+# exists. See helix_adapter/trialgate.py for why the visitor is anonymous.
+def _trial_cookie_secure(request: Request) -> bool:
+    if _TRUST_PROXY:
+        proto = request.headers.get("x-forwarded-proto", "")
+        if proto:
+            return proto.split(",")[0].strip().lower() == "https"
+    return request.url.scheme == "https"
+
+
+def _trial_set_cookie(response, request: Request, visitor_id: str) -> None:
+    response.set_cookie(
+        trialgate.COOKIE_NAME,
+        trialgate.cookie_value(visitor_id),
+        max_age=60 * 60 * 24 * 365,
+        httponly=True,
+        samesite="lax",
+        secure=_trial_cookie_secure(request),
+        path="/",
+    )
+
+
+def _trial_notice(verdict: dict) -> str:
+    """The sentence the page shows about the trial, built from the numbers actually enforced.
+
+    Written here, from the live settings, so it cannot drift from the gate: if the cap changes, the
+    page changes. The last sentence is the privacy statement, and it is short because the system
+    stores little enough for a short one to be true — an anonymous cookie, the question, the answer,
+    the receipt.
+    """
+    if not verdict.get("enabled"):
+        return ""
+    parts = ["<strong>Live demo with a shared allowance.</strong>"]
+    if verdict["visitor_cap"]:
+        left = verdict["visitor_remaining"]
+        parts.append(
+            f"{verdict['visitor_cap']} questions per visitor per month"
+            + (f" — {left} left for you." if left is not None else ".")
+        )
+    if verdict["global_cap"]:
+        parts.append(f"{verdict['global_remaining']} left across all visitors today.")
+    parts.append(
+        "You are counted by an anonymous cookie: no account, no email, no IP kept. "
+        "Your question and the answer are stored together as a receipt you can inspect and export; "
+        "nothing else is retained."
+    )
+    return " ".join(parts)
+
+
+def _trial_refusal(verdict: dict) -> HTTPException:
+    """A refusal that says which ceiling was hit and what is left, and names no other visitor."""
+    detail = {
+        "error": "trial_limit",
+        "reason": verdict["reason"],
+        "visitor_remaining": verdict["visitor_remaining"],
+        "global_remaining": verdict["global_remaining"],
+        "visitor_cap": verdict["visitor_cap"],
+        "global_cap": verdict["global_cap"],
+    }
+    if "visitor" in verdict["reason"]:
+        detail["message"] = (
+            f"This demo allows {verdict['visitor_cap']} questions per visitor. "
+            "The counter resets at the start of next month."
+        )
+    else:
+        detail["message"] = (
+            "The shared daily allowance for this demo is used up. It resets at midnight UTC; "
+            "the package and the hosted page are separate ways in."
+        )
+    return HTTPException(402, detail=detail)
+
+
 class ChatRequest(BaseModel):
     message: str
 
@@ -502,10 +647,24 @@ async def compare(req: CompareRequest, request: Request, _auth: None = Depends(r
 
 
 @app.post("/api/chat")
-async def chat(req: ChatRequest, request: Request, _auth: None = Depends(require_widget_key)):
+async def chat(
+    req: ChatRequest,
+    request: Request,
+    response: Response,
+    _auth: None = Depends(require_widget_key),
+):
     _check_rate_limit(request)
     if not req.message.strip():
         raise HTTPException(400, "message empty")
+
+    # Trial ceilings are checked before the model is called, so a refused question costs nothing.
+    visitor_id, needs_cookie = trialgate.visitor_from(request)
+    verdict = trialgate.check(visitor_id)
+    if needs_cookie and visitor_id:
+        _trial_set_cookie(response, request, visitor_id)
+    if not verdict["allowed"]:
+        raise _trial_refusal(verdict)
+
     try:
         result = adapter.chat(req.message)
     except Exception as e:
@@ -544,10 +703,20 @@ async def chat(req: ChatRequest, request: Request, _auth: None = Depends(require
         raise HTTPException(422, f"Constitutional validation failed: {e}")
 
     _save_receipt(result.receipt)
+    # Counted after the answer exists: a failed model call must not be billed to the visitor.
+    trialgate.record(visitor_id)
+    after = trialgate.check(visitor_id)
     return {
         "response": result.response,
         "claims": result.claims,
         "receipt": result.receipt,
+        "trial": {
+            "visitor_remaining": after["visitor_remaining"],
+            "global_remaining": after["global_remaining"],
+            "visitor_cap": after["visitor_cap"],
+            "global_cap": after["global_cap"],
+            "enabled": after["enabled"],
+        },
     }
 
 
@@ -587,7 +756,7 @@ async def health():
 
 @app.get("/", response_class=HTMLResponse)
 @app.head("/")
-async def serve_page():
+async def serve_page(request: Request, response: Response):
     conversation = _load_receipts(10)
 
     # Format conversation HTML
@@ -606,7 +775,7 @@ async def serve_page():
             conv_html += f"""<div class="exchange">
     <div class="user-q">You: {_esc(user_msg)}</div>
     <div class="ai-r">{_esc(resp)}</div>
-    <div class="meta">{_esc(model)} · {claim_pills} · marker coverage {drift:.3f} · <code>{_esc(h)}…</code></div>
+    <div class="meta">{_esc(model)} · {claim_pills} · label coverage {100 * (1 - drift):.1f}% · <code>{_esc(h)}…</code></div>
 </div>"""
     else:
         conv_html = '<p style="color:var(--text-dim)">No conversations yet.</p>'
@@ -623,15 +792,31 @@ async def serve_page():
     # Read template, substitute values
     html = TEMPLATE_FILE.read_text()
     html = html.replace("{{CONVERSATION}}", conv_html)
+    # The gauge is labelled "label coverage", so it has to show coverage (1 − drift), not drift.
+    # The bar and the number now agree with the words; the colour still keys off drift thresholds.
+    html = html.replace("{{COVERAGE_VALUE}}", f"{100 * (1 - drift):.1f}%")
+    html = html.replace("{{COVERAGE_PCT}}", str(min(100, int((1 - drift) * 100))))
     html = html.replace("{{DRIFT_VALUE}}", f"{drift:.3f}")
     html = html.replace("{{DRIFT_PCT}}", str(min(100, int(drift * 100))))
     html = html.replace("{{DRIFT_COLOR}}", drift_color)
     html = html.replace("{{RECEIPT_COUNT}}", str(len(_load_receipts(999))))
     html = html.replace("{{CONSTITUTIONAL_PROMPT}}", _esc(CONSTITUTIONAL_PROMPT))
+
+    # Trial notice and the visitor's cookie, issued on the page load rather than on the first
+    # question so the cap is visible before someone spends it.
+    visitor_id, needs_cookie = trialgate.visitor_from(request)
+    verdict = trialgate.check(visitor_id)
+    html = html.replace("{{TRIAL_NOTICE}}", _trial_notice(verdict))
+
+    # The cookie has to go on the response object being returned, not on the injected one: a handler
+    # that returns its own Response discards headers set on the parameter.
+    out = HTMLResponse(html)
+    if needs_cookie and visitor_id:
+        _trial_set_cookie(out, request, visitor_id)
     # NB: the bypass key is intentionally never templated into the page —
     # it is a server-side secret and must not be shipped to the browser.
 
-    return HTMLResponse(html)
+    return out
 
 
 THEORY_FILE = HERE / "templates" / "theory.html"

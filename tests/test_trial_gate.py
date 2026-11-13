@@ -1,0 +1,180 @@
+"""Tests for the anonymous trial gate on the public chat endpoint.
+
+The gate is the thing standing between a public URL and an unbounded model bill, so these tests care
+about three properties more than about formatting:
+
+  * a refused question never reaches the model (checked by making the stub raise),
+  * the counters that decide refusal are the ones written after a success,
+  * deleting the cookie changes the visitor but not the total, which is why both ceilings exist.
+"""
+
+from __future__ import annotations
+
+import importlib
+
+import pytest
+from fastapi.testclient import TestClient
+
+
+@pytest.fixture()
+def widget(monkeypatch, tmp_path):
+    """A fresh widget app with a stub model and a private usage database."""
+    monkeypatch.setenv("HELIX_USAGE_DB", str(tmp_path / "usage.db"))
+    monkeypatch.setenv("HELIX_TRIAL_COOKIE_SECRET", "test-secret-not-a-real-one")
+    monkeypatch.setenv("HELIX_TRIAL_VISITOR_DECISIONS", "2")
+    monkeypatch.setenv("HELIX_TRIAL_GLOBAL_DECISIONS", "3")
+    monkeypatch.setenv("HELIX_RATE_LIMIT", "1000")
+    monkeypatch.delenv("HELIX_WIDGET_API_KEY", raising=False)
+
+    import widget.api as api
+
+    api = importlib.reload(api)
+    api._rate_buckets.clear()
+    api.adapter = _Stub()
+    return api
+
+
+class _Stub:
+    """Stands in for HelixAdapter. ``calls`` proves whether the model was reached."""
+
+    def __init__(self, fail: bool = False):
+        self.calls = 0
+        self.fail = fail
+
+    def chat(self, message, **kwargs):
+        self.calls += 1
+        if self.fail:
+            raise RuntimeError("model unavailable")
+        return _Result(message)
+
+    def running_drift(self, default=0.0):
+        """What the page gauge calls. A stub answers 0.0 so the gauge renders."""
+        return default
+
+
+class _Result:
+    def __init__(self, message):
+        self.response = "[FACT] A stub answer."
+        self.claims = [{"label": "FACT", "text": "A stub answer."}]
+        self.receipt = {"exchange_id": "abc123", "hash": "deadbeef", "model": "stub:model"}
+        self.drift = 0.0
+
+
+def _ask(client, text="hello"):
+    return client.post("/api/chat", json={"message": text})
+
+
+def test_page_issues_a_cookie_and_states_the_limits(widget):
+    client = TestClient(widget.app)
+    page = client.get("/")
+    assert page.status_code == 200
+    assert "helix_trial" in page.cookies or "helix_trial" in page.headers.get("set-cookie", "")
+    notice = page.text
+    assert "Live demo with a shared allowance." in notice
+    assert "2 questions per visitor per month" in notice
+    assert "no account, no email, no IP kept" in notice
+
+
+def test_the_cookie_is_httponly(widget):
+    client = TestClient(widget.app)
+    cookie_header = client.get("/").headers.get("set-cookie", "")
+    assert "httponly" in cookie_header.lower()
+    assert "samesite=lax" in cookie_header.lower()
+
+
+def test_visitor_ceiling_refuses_the_third_question(widget):
+    client = TestClient(widget.app)
+    client.get("/")
+    first = _ask(client)
+    second = _ask(client)
+    third = _ask(client)
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert third.status_code == 402
+    detail = third.json()["detail"]
+    assert detail["error"] == "trial_limit"
+    assert detail["reason"] == "visitor"
+    assert detail["visitor_remaining"] == 0
+    assert widget.adapter.calls == 2, "a refused question must not reach the model"
+
+
+def test_refusal_says_what_is_left_and_when_it_resets(widget):
+    client = TestClient(widget.app)
+    client.get("/")
+    _ask(client)
+    _ask(client)
+    detail = _ask(client).json()["detail"]
+    assert "2 questions per visitor" in detail["message"]
+    assert "resets" in detail["message"]
+
+
+def test_global_ceiling_binds_across_visitors(widget):
+    """A new cookie is a new visitor but not a new budget — this is the point of the second cap."""
+    first_visitor = TestClient(widget.app)
+    first_visitor.get("/")
+    _ask(first_visitor)
+    _ask(first_visitor)
+
+    # 2 of the 3 global questions are spent. A fresh browser discards the visitor cap entirely.
+    second_visitor = TestClient(widget.app)
+    second_visitor.get("/")
+    allowed = _ask(second_visitor)
+    assert allowed.status_code == 200, "a new visitor still has budget today"
+    assert allowed.json()["trial"]["global_remaining"] == 0
+
+    blocked = _ask(second_visitor)
+    assert blocked.status_code == 402
+    detail = blocked.json()["detail"]
+    assert detail["reason"] == "global"
+    assert "shared daily allowance" in detail["message"]
+
+
+def test_forged_cookie_is_not_honoured(widget):
+    client = TestClient(widget.app)
+    client.cookies.set("helix_trial", "f" * 32 + ".0" * 16)
+    verdict = widget.trialgate.check(widget.trialgate.visitor_from(_FakeRequest(client.cookies))[0])
+
+    assert widget.trialgate.verify("f" * 32 + ".0" * 16, "test-secret-not-a-real-one") is None
+    assert verdict["allowed"] is True
+
+
+class _FakeRequest:
+    def __init__(self, cookies):
+        self.cookies = cookies
+
+
+def test_a_failed_model_call_is_not_billed(widget):
+    """A 502 from the model path must not consume either ceiling."""
+    client = TestClient(widget.app)
+    client.get("/")
+    widget.adapter = _Stub(fail=True)
+    failed = _ask(client)
+    assert failed.status_code == 502
+    widget.adapter = _Stub()
+    # Nothing was counted, so both questions are still available.
+    assert _ask(client).status_code == 200
+    assert _ask(client).status_code == 200
+
+
+def test_gate_is_off_without_a_secret(widget, monkeypatch):
+    monkeypatch.delenv("HELIX_TRIAL_COOKIE_SECRET", raising=False)
+    api = importlib.reload(widget)
+    api.adapter = _Stub()
+
+    client = TestClient(api.app)
+    page = client.get("/")
+    assert "helix_trial" not in page.headers.get("set-cookie", "").lower()
+    assert "Live demo with a shared allowance." not in page.text
+
+    for _ in range(5):
+        assert _ask(client).status_code == 200
+    assert client.post("/api/chat", json={"message": "x"}).json()["trial"]["enabled"] is False
+
+
+def test_remaining_counts_are_reported_to_the_page(widget):
+    client = TestClient(widget.app)
+    client.get("/")
+    body = _ask(client).json()
+    assert body["trial"]["visitor_remaining"] == 1
+    assert body["trial"]["global_remaining"] == 2

@@ -6,6 +6,7 @@ boundary rather than one call late.
 """
 
 import importlib
+from datetime import datetime, timezone
 
 import pytest
 
@@ -107,8 +108,8 @@ def test_whichever_limit_bites_first_wins(db, monkeypatch):
 
 def test_month_rollover_restores_the_allowance(db, monkeypatch):
     monkeypatch.setenv("HELIX_ALLOWANCE_DECISIONS", "1")
-    november = metering.datetime(2026, 11, 30, 23, 59, tzinfo=metering.timezone.utc)
-    december = metering.datetime(2026, 12, 1, 0, 1, tzinfo=metering.timezone.utc)
+    november = datetime(2026, 11, 30, 23, 59, tzinfo=timezone.utc)
+    december = datetime(2026, 12, 1, 0, 1, tzinfo=timezone.utc)
 
     metering.record("trial", {"total_tokens": 10}, at=november)
     assert metering.check("trial", at=november)["allowed"] is False
@@ -121,9 +122,9 @@ def test_quarter_period_is_calendar_quarter(db, monkeypatch):
     monkeypatch.setenv("HELIX_METER_PERIOD", "quarter")
     importlib.reload(metering)
 
-    october = metering.datetime(2026, 10, 1, tzinfo=metering.timezone.utc)
-    december = metering.datetime(2026, 12, 31, tzinfo=metering.timezone.utc)
-    january = metering.datetime(2027, 1, 1, tzinfo=metering.timezone.utc)
+    october = datetime(2026, 10, 1, tzinfo=timezone.utc)
+    december = datetime(2026, 12, 31, tzinfo=timezone.utc)
+    january = datetime(2027, 1, 1, tzinfo=timezone.utc)
 
     assert metering.period_key(at=october) == "2026-Q4"
     assert metering.period_key(at=december) == "2026-Q4"

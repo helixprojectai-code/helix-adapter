@@ -1,0 +1,26 @@
+{
+  "_note": "Public trial profile. One cheap model, one lane, no routing surprises: a free public page is a demonstration of the labels and the receipts, not an audit service, so a visitor gets the same model every time. If the trial is ever pointed at a bigger model, the global daily ceiling is what has to shrink with it.",
+  "endpoint": "https://helix-nodes-resource.openai.azure.com/openai/v1",
+  "key_env": "AZURE_OPENAI_FOUNDRY_KEY",
+  "azure": true,
+  "pool_map": {
+    "high_capability": "gpt-5.4-nano",
+    "adversarial":     "gpt-5.4-nano",
+    "cost_optimized":  "gpt-5.4-nano",
+    "sovereign":       "gpt-5.4-nano"
+  },
+  "action_map": {
+    "analyze":   "gpt-5.4-nano",
+    "reason":    "gpt-5.4-nano",
+    "summarize": "gpt-5.4-nano",
+    "classify":  "gpt-5.4-nano",
+    "default":   "gpt-5.4-nano"
+  },
+  "models": {
+    "gpt-5.4-nano": {
+      "deployment": "gpt-5.4-nano",
+      "label": "GPT-5.4 Nano",
+      "temperature": 0.0
+    }
+  }
+}
