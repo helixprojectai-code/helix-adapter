@@ -286,6 +286,20 @@
     if (el2) el2.textContent = receipts.length;
   }
 
+  // Re-read the notice after an answer. Fetched rather than rebuilt in JS so the sentence keeps
+  // coming from the gate's own numbers and cannot drift from what is enforced.
+  async function refreshTrialNotice() {
+    const el = document.getElementById('trial-notice');
+    if (!el) return;
+    try {
+      const r = await fetch(window.location.pathname, {credentials: 'same-origin'});
+      if (!r.ok) return;
+      const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+      const fresh = doc.getElementById('trial-notice');
+      if (fresh && fresh.innerHTML !== el.innerHTML) el.innerHTML = fresh.innerHTML;
+    } catch (e) {}
+  }
+
   async function send() {
     const text = input.value.trim();
     if (!text) return;
@@ -361,6 +375,7 @@
           }
           try { localStorage.setItem('helix_chat_receipts', JSON.stringify(receipts)); } catch(e) {}
           updateCount();
+          refreshTrialNotice();
         }
       } catch (err) {
         compStatus.textContent = 'error: ' + err.message;
@@ -390,6 +405,7 @@
       receipts.push(data.receipt);
       try { localStorage.setItem('helix_chat_receipts', JSON.stringify(receipts)); } catch(e) {}
       updateCount();
+      refreshTrialNotice();
     } catch (err) {
       removeLoading(msgArea);
       addMsg('ai', 'Error: ' + err.message, []);
