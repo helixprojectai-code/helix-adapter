@@ -801,6 +801,10 @@ async def serve_page(request: Request, response: Response):
     html = html.replace("{{DRIFT_PCT}}", str(min(100, int(drift * 100))))
     html = html.replace("{{DRIFT_COLOR}}", drift_color)
     html = html.replace("{{RECEIPT_COUNT}}", str(len(_load_receipts(999))))
+    # The compute line names the lane that actually answers. It used to be a hardcoded
+    # "deepseek-chat" in the template, which stayed on the page long after the deployment
+    # moved to the local ollama lane — the page described compute that never ran.
+    html = html.replace("{{MODEL_LABEL}}", _esc(adapter.model_name))
     html = html.replace("{{CONSTITUTIONAL_PROMPT}}", _esc(CONSTITUTIONAL_PROMPT))
 
     # Trial notice and the visitor's cookie, issued on the page load rather than on the first
