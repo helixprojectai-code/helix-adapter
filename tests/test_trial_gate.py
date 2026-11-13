@@ -224,3 +224,17 @@ def test_receipt_export_takes_the_operator_key(widget, monkeypatch):
     assert client.get("/receipts").status_code == 401
     assert client.get("/receipts", headers={"X-API-Key": "wrong"}).status_code == 401
     assert client.get("/receipts", headers={"X-API-Key": "operator-key-not-a-real-one"}).status_code == 200
+
+def test_the_page_carries_the_caution_the_research_use_and_the_deletion_route(widget):
+    """A caution nobody can read is not a caution.
+
+    Three things have to be on the page or the visitor cannot act: that this is a demo where pasting
+    secrets is a mistake, that receipts may be studied for research, and a deletion route they can
+    actually take — an address plus the identifier to quote.
+    """
+    body = TestClient(widget.app).get("/").text
+    assert "Don&#x27;t paste anything you would mind storing" in body or "Don't paste anything you would mind storing" in body
+    assert "research" in body.lower()
+    assert "spider@helixaiinnovations.ca" in body
+    assert "exchange_id" in body
+    assert 'id="forgetBtn"' in body

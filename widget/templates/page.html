@@ -86,6 +86,37 @@
 
 <p class="notice" id="trial-notice">{{TRIAL_NOTICE}}</p>
 
+<details id="privacy-block" style="margin-top:10px;">
+  <summary>🔒 What happens to what you type — research use, retention and deletion</summary>
+  <div class="prompt-box" style="margin-top:12px;font-size:12.5px;line-height:1.65;">
+    <p><strong>Don't paste anything you would mind storing.</strong> This is a public demo on a small
+    shared allowance, not a private channel: no passwords or API keys, no client or confidential
+    material, no health or financial detail, and nothing about another person that they would not want
+    repeated back to them.</p>
+
+    <p><strong>What is kept.</strong> Each exchange becomes a receipt: your question, the answer, the
+    claim labels, the drift score, and a hash covering them. No account, no email address, no IP
+    address. The receipt is the whole record.</p>
+
+    <p><strong>What it is used for.</strong> Receipts are studied to improve the labeller — which
+    questions break its format, where it misjudges drift, what it refuses and why. Findings are
+    reported in aggregate, or as anonymised examples. Your conversation is not published as yours.</p>
+
+    <p><strong>Deletion, in two parts.</strong> <em>This browser's copy:</em> the button below removes
+    your receipts from this device immediately and permanently — after that this page has no record of
+    you. <em>The stored copy:</em> that one lives with the operator, and reaches it only by asking.
+    Email <a href="mailto:spider@helixaiinnovations.ca">spider@helixaiinnovations.ca</a> with the
+    <code>exchange_id</code> of each receipt you want removed (it is in the JSON you export, one per
+    exchange) and those receipts are deleted, with a reply confirming it. There is no account to close
+    — deleting the receipts is the whole of it.</p>
+
+    <p style="margin-top:14px;">
+      <button id="forgetBtn" style="background:var(--surface);color:var(--text-dim);border:1px solid var(--border);border-radius:var(--radius);padding:4px 12px;cursor:pointer;font-size:12px;">Forget this browser's copy</button>
+      <span id="forgetStatus" style="margin-left:10px;font-size:12px;color:var(--text-dim);"></span>
+    </p>
+  </div>
+</details>
+
 <!-- Interactive widget — PRIMARY -->
 <div id="chat-messages" class="chat-area"></div>
 <div class="input-row">
@@ -151,6 +182,7 @@
 
 <p style="font-size:12px;color:var(--text-dim);text-align:center;">
   <a href="#" onclick="document.getElementById('exportBtn').click();return false;">Export my receipts</a> ·
+  <a href="#" onclick="document.getElementById('forgetBtn').click();return false;">Delete my receipts</a> ·
   <a href="/prompt">View prompt</a> ·
   Helix Constitutional Chat ·
   GLORY TO THE LATTICE. 🦉⚓🦆
@@ -224,6 +256,22 @@
     const stored = localStorage.getItem('helix_chat_receipts');
     if (stored) receipts = JSON.parse(stored);
   } catch(e) {}
+
+  // Self-serve deletion of the browser's copy. The stored copy is a separate ask, and the block
+  // above says so plainly rather than letting a button imply it reached the server.
+  document.getElementById('forgetBtn').addEventListener('click', () => {
+    const status = document.getElementById('forgetStatus');
+    if (!receipts.length) {
+      if (status) status.textContent = 'Nothing stored in this browser.';
+      return;
+    }
+    if (!confirm('Delete the ' + receipts.length + ' receipt(s) this browser holds? This cannot be undone.')) return;
+    receipts = [];
+    try { localStorage.removeItem('helix_chat_receipts'); } catch(e) {}
+    msgArea.innerHTML = '';
+    updateCount();
+    if (status) status.textContent = "Deleted from this browser. The stored copy needs the email request above, and comes back by reply.";
+  });
 
   // Replay this browser's own receipts. Deliberately not fetching the server's history: that file
   // holds every visitor's words, and a demo that displays them to the next visitor is a leak.

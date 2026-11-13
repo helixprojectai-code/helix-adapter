@@ -486,7 +486,9 @@ def _trial_notice(verdict: dict) -> str:
     parts.append(
         "You are counted by an anonymous cookie: no account, no email, no IP kept. "
         "Your question and the answer are stored together as a receipt you can inspect and export, "
-        "and you see only your own: nothing another visitor types appears on this page."
+        "and you see only your own: nothing another visitor types appears on this page. "
+        "What is kept, how it may be used for research, and how to have it deleted are set out just "
+        "below the box."
     )
     return " ".join(parts)
 
