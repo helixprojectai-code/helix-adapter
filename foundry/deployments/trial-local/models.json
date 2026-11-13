@@ -1,0 +1,37 @@
+{
+  "_note": "Free lane: the in-house ollama on core, reached through the keyed gate on 127.0.0.1:11434. Zero cash per answer. Core has no GPU, and the wait is real, so the trial runs the smallest model that still labels its claims: measured through the page on 2026-11-12, llama3.2:3b answered a labelled question in 16s and produced all six label types, qwen2.5:7b-instruct took 18s and labelled only FACT, and the 35B verdict lane took 199s. A bigger model here is slower, not better, for this job.",
+  "endpoint": "http://127.0.0.1:11434/v1",
+  "key_env": "OLLAMA_API_KEY",
+  "azure": false,
+  "pool_map": {
+    "high_capability": "llama3.2-3b",
+    "adversarial":     "llama3.2-3b",
+    "cost_optimized":  "llama3.2-3b",
+    "sovereign":       "llama3.2-3b",
+    "deep":            "helix-verdict-qwen"
+  },
+  "action_map": {
+    "analyze":   "llama3.2-3b",
+    "reason":    "llama3.2-3b",
+    "summarize": "llama3.2-3b",
+    "classify":  "llama3.2-3b",
+    "default":   "llama3.2-3b"
+  },
+  "models": {
+    "llama3.2-3b": {
+      "deployment": "llama3.2:3b",
+      "label": "Llama 3.2 3B (local)",
+      "temperature": 0.0
+    },
+    "qwen2.5-7b": {
+      "deployment": "qwen2.5:7b-instruct",
+      "label": "Qwen 2.5 7B instruct (local)",
+      "temperature": 0.0
+    },
+    "helix-verdict-qwen": {
+      "deployment": "helix-verdict-qwen:latest",
+      "label": "Helix verdict lane (qwen3.5 35B MoE, local)",
+      "temperature": 0.0
+    }
+  }
+}

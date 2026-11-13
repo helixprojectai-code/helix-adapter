@@ -118,6 +118,33 @@ HELIX_USAGE_DB=/var/lib/helix/usage.db python -c \
 
 ---
 
+## Running it on core
+
+Core is the EPYC box with no GPU, so the trial there runs on the free lane (`../trial-local/`) rather
+than a metered API. Measured through the page on 2026-11-12, same question, same battery:
+
+- **`llama3.2:3b` — 6s warm, 16s cold, all six label types.** This is the one shipped.
+- `qwen2.5:7b-instruct` — 18s, and it labelled everything FACT.
+- `helix-verdict-qwen` (35B MoE) — 199s. Better model, wrong job: on a 64-core CPU a bigger model buys
+  latency and not much else here.
+
+Install, on core:
+
+```bash
+sudo apt-get install -y python3.12-venv
+rsync -a --exclude .venv --exclude __pycache__ ./ core:/home/steve/helix/trial-src/
+ssh core 'cd /home/steve/helix/trial-src && python3 -m venv .venv && .venv/bin/pip install -e ".[widget]"'
+scp deploy/core-node/helix-trial.service core:/tmp/
+ssh core 'sudo install -m644 /tmp/helix-trial.service /etc/systemd/system/ && sudo systemctl enable --now helix-trial'
+```
+
+The unit binds `127.0.0.1:8002` and is not exposed: putting it behind 443 is a separate decision on a
+host where mailcow already owns the port. The model lane key (`OLLAMA_API_KEY`, minted against the gate
+with `python foundry_keygen.py --node trial-core`) and the cookie secret live in
+`/home/steve/.helix/trial.env`, mode 600 — not in the unit, not in the repo.
+
+---
+
 ## Files
 
 - `.env.example` — every knob, with why it exists
@@ -127,3 +154,5 @@ HELIX_USAGE_DB=/var/lib/helix/usage.db python -c \
 - `../../metering.py` — the counter, re-exported from `helix_adapter/meter.py` (one implementation)
 - `../../../src/helix_adapter/trialgate.py` — the ceilings and the cookie; the docstring there is the
   reasoning
+- `../trial-local/models.json` — the free lane used on core, with the measurements in its `_note`
+- `../../../deploy/core-node/helix-trial.service` — the unit that runs it there

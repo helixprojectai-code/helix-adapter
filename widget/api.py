@@ -486,8 +486,9 @@ def _trial_refusal(verdict: dict) -> HTTPException:
         "global_cap": verdict["global_cap"],
     }
     if "visitor" in verdict["reason"]:
+        cap = verdict["visitor_cap"]
         detail["message"] = (
-            f"This demo allows {verdict['visitor_cap']} questions per visitor. "
+            f"This demo allows {cap} {'question' if cap == 1 else 'questions'} per visitor. "
             "The counter resets at the start of next month."
         )
     else:

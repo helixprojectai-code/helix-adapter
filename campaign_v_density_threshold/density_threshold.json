@@ -1,0 +1,65 @@
+{
+  "campaign": "density_threshold",
+  "mass_solar": 1.0,
+  "rs_m": 2949.9079999999994,
+  "alpha": 0.0001,
+  "n_radial": 100,
+  "knot_counts": [
+    64,
+    256,
+    512,
+    1000,
+    2000,
+    5000
+  ],
+  "results": [
+    {
+      "n_hopf_pairs": 64,
+      "n_knots": 128,
+      "rho_max": 3.1445472675574583e-07,
+      "curvature_ppm": 990099.0099009874,
+      "hopf_lk": 0.9860706613988388
+    },
+    {
+      "n_hopf_pairs": 256,
+      "n_knots": 512,
+      "rho_max": 1.2439811557930172e-06,
+      "curvature_ppm": 990099.0099009874,
+      "hopf_lk": 0.9860706613988404
+    },
+    {
+      "n_hopf_pairs": 512,
+      "n_knots": 1024,
+      "rho_max": 2.4879623115860345e-06,
+      "curvature_ppm": 990099.0099009874,
+      "hopf_lk": 0.9860706613988395
+    },
+    {
+      "n_hopf_pairs": 1000,
+      "n_knots": 2000,
+      "rho_max": 4.852012437731749e-06,
+      "curvature_ppm": 990099.0099009874,
+      "hopf_lk": 0.9860706613988396
+    },
+    {
+      "n_hopf_pairs": 2000,
+      "n_knots": 4000,
+      "rho_max": 9.682158019209324e-06,
+      "curvature_ppm": 990099.0099009874,
+      "hopf_lk": 0.9860706613988403
+    },
+    {
+      "n_hopf_pairs": 5000,
+      "n_knots": 10000,
+      "rho_max": 2.4204180222675854e-05,
+      "curvature_ppm": 990099.0099009874,
+      "hopf_lk": 0.9860706613988401
+    }
+  ],
+  "notes": [
+    "Hopf pairs (validated geometry, Lk = \u00b11.0)",
+    "Coupling \u03b1 = 1e-4 (frozen)",
+    "Mass = 1 M\u2609 (frozen)",
+    "Density sweep reveals coupling threshold"
+  ]
+}

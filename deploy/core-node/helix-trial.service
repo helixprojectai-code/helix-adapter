@@ -1,0 +1,29 @@
+[Unit]
+Description=Helix trial chat page (anonymous per-visitor ceilings, in-house model lane)
+Documentation=file:/home/steve/helix/trial-src/foundry/deployments/trial/README.md
+After=network.target docker.service
+Wants=docker.service
+# The model lane is the ollama gate container on 127.0.0.1:11434; without docker up, every answer 502s.
+
+[Service]
+Type=simple
+User=steve
+Group=steve
+WorkingDirectory=/home/steve/helix/trial-src/widget
+EnvironmentFile=/home/steve/.helix/trial.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/steve/helix/trial-src/.venv/bin/python -m uvicorn api:app --host 127.0.0.1 --port 8002
+Restart=on-failure
+RestartSec=5
+
+# It needs its own tree, its counter file and the loopback gate. Nothing else.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/steve/.helix /home/steve/helix/trial-src/widget
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
