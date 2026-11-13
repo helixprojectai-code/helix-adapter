@@ -238,3 +238,47 @@ def test_the_page_carries_the_caution_the_research_use_and_the_deletion_route(wi
     assert "spider@helixaiinnovations.ca" in body
     assert "exchange_id" in body
     assert 'id="forgetBtn"' in body
+
+def _seed_receipts(api, monkeypatch, tmp_path, scores, name="receipts.jsonl"):
+    """Write one receipt per drift score, oldest first, and point the app at the file."""
+    import json as _json
+
+    f = tmp_path / name
+    f.write_text("".join(
+        _json.dumps({
+            "exchange_id": f"ex-{i}",
+            "timestamp": float(i),
+            "model": "seeded",
+            "user_message": f"question {i}",
+            "assistant_response": "answer",
+            "claims": [],
+            "drift_score": s,
+        }) + "\n"
+        for i, s in enumerate(scores)
+    ))
+    monkeypatch.setattr(api, "RECEIPTS_FILE", f)
+    return f
+
+
+def test_the_coverage_gauge_averages_a_window_not_everything_ever(widget, monkeypatch, tmp_path):
+    """The front page shows coverage over a bounded recent window, and says how many answers that is.
+
+    Ten clean exchanges and two poor ones must read 91.7%, not the process figure — and the page has to
+    name the window, or the number is unfalsifiable.
+    """
+    _seed_receipts(widget, monkeypatch, tmp_path, [0.0] * 10 + [0.5] * 2)
+    body = TestClient(widget.app).get("/").text
+    assert "91.7%" in body
+    assert "over the last 12 answers" in body
+
+
+def test_the_window_is_configurable_and_truncates(widget, monkeypatch, tmp_path):
+    """A window of two over the same twelve receipts reads the last two, not the average of all."""
+    monkeypatch.setenv("HELIX_COVERAGE_WINDOW", "2")
+    api = importlib.reload(widget)
+    api.adapter = _Stub()
+    api._rate_buckets.clear()
+    _seed_receipts(api, monkeypatch, tmp_path, [0.0] * 10 + [0.5] * 2)
+    body = TestClient(api.app).get("/").text
+    assert "50.0%" in body
+    assert "over the last 2 answers" in body

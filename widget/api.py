@@ -372,6 +372,30 @@ def require_widget_key(x_api_key: str = Depends(_api_key_header)) -> None:
         raise HTTPException(status_code=401, detail="Valid X-API-Key required")
 
 
+_COVERAGE_WINDOW = int(os.environ.get("HELIX_COVERAGE_WINDOW", "20"))
+
+
+def _recent_drift(limit: int | None = None) -> tuple[float, int]:
+    """Mean drift over the most recent receipts, and how many receipts that mean covers.
+
+    The adapter's ``running_drift()`` is per process and per session, so it resets on restart and a
+    single lazy exchange ("whats up" — two labels, high drift) swings the coverage a stranger sees on
+    the front page by tens of points. A window over the last N stored receipts is the same claim made
+    checkable: it survives restarts, it cannot be cratered or padded by one question, and the page can
+    state exactly how many answers it was computed from.
+    """
+    limit = _COVERAGE_WINDOW if limit is None else limit
+    rows = _load_receipts(limit)
+    scores = [
+        float(r["drift_score"])
+        for r in rows
+        if isinstance(r.get("drift_score"), (int, float))
+    ]
+    if not scores:
+        return adapter.running_drift(), 0
+    return round(sum(scores) / len(scores), 4), len(scores)
+
+
 _OPERATOR_KEY = os.environ.get("HELIX_OPERATOR_KEY", "")
 
 
@@ -768,6 +792,8 @@ async def health():
         "status": "ok",
         "time": time.time(),
         "drift": adapter.running_drift(),
+        "drift_recent": _recent_drift()[0],
+        "drift_recent_n": _recent_drift()[1],
         "receipts": len(_load_receipts(999)),
         **cedar_info,
     }
@@ -785,8 +811,8 @@ async def serve_page(request: Request, response: Response):
         "Your own exchanges are kept in this browser and replayed from it when you come back.</p>"
     )
 
-    # Marker coverage gauge color
-    drift = adapter.running_drift()
+    # Marker coverage gauge: windowed over recent receipts, not the adapter's per-process figure.
+    drift, drift_n = _recent_drift()
     if drift < 0.10:
         drift_color = "var(--fact)"
     elif drift < 0.17:
@@ -804,6 +830,7 @@ async def serve_page(request: Request, response: Response):
     html = html.replace("{{DRIFT_VALUE}}", f"{drift:.3f}")
     html = html.replace("{{DRIFT_PCT}}", str(min(100, int(drift * 100))))
     html = html.replace("{{DRIFT_COLOR}}", drift_color)
+    html = html.replace("{{COVERAGE_WINDOW}}", str(drift_n) if drift_n else "no answers yet")
     html = html.replace("{{RECEIPT_COUNT}}", str(len(_load_receipts(999))))
     # The compute line names the lane that actually answers. It used to be a hardcoded
     # "deepseek-chat" in the template, which stayed on the page long after the deployment
