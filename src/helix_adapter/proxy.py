@@ -34,6 +34,7 @@ Environment
 
 from __future__ import annotations
 
+import hashlib
 import http.client
 import json
 import os
@@ -43,10 +44,12 @@ import sqlite3
 import sys
 import threading
 import time
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from .journal import INFERENCE_REFUSAL
 from .session import HelixSession
 from .store import SQLiteReceiptStore
 
@@ -240,6 +243,57 @@ class _Proxy(BaseHTTPRequestHandler):
             stats["last_error"] = None
         return None if receipt else "no receipt produced"
 
+    def _seal_refusal(self, payload: dict, reason: str) -> bool:
+        """Seal a refusal, so "the proxy rejected this" is a row rather than a claim.
+
+        A refusal carries no assistant text — there was no exchange — so it is sealed as its own
+        leaf type with the reason and the user turn. Whoever reads the ledger afterwards can see
+        that a reply arrived, was unreadable, and was refused; the alternative is a gap that looks
+        exactly like a request that never happened.
+        """
+        config = self._config()
+        try:
+            with _SEAL_LOCK:
+                session = config["session_obj"]
+                ts = time.time()
+                session.journal.seal(
+                    {
+                        # The row needs the identity columns every receipt carries, or the
+                        # store refuses it — and a refusal that cannot be stored is a silent
+                        # gap wearing the mask of a clean run.
+                        "exchange_id": hashlib.sha256(
+                            (session.session_id + str(ts) + uuid.uuid4().hex).encode()
+                        ).hexdigest()[:16],
+                        "session_id": session.session_id,
+                        "turn": session._turn,
+                        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(ts))
+                        + f".{int((ts % 1) * 1_000_000_000):09d}Z",
+                        "verdict": "denied",
+                        "reason": reason,
+                        # Without this the verifier takes the legacy path and the row fails its
+                        # own integrity check at save time.
+                        "canonical_version": "1.0",
+                        "model": payload.get("model") or config["model"],
+                        "user_message": _user_message(payload),
+                    },
+                    INFERENCE_REFUSAL,
+                )
+        except Exception as exc:  # noqa: BLE001 - reported to stderr and health, never raised
+            sys.stderr.write(f"proxy: REFUSAL NOT SEALED: {type(exc).__name__}: {exc}\n")
+            return False
+        sys.stderr.write(f"proxy: refused exchange: {reason}\n")
+        return True
+
+    def _refuse_unparseable(self, payload: dict, reason: str, stream: bool) -> None:
+        """Deliver a named failure the client cannot mistake for a completed reply."""
+        self._seal_refusal(payload, reason)
+        error = {"error": {"message": f"helix: {reason}", "type": "helix_unparseable_exchange"}}
+        if stream:
+            self._write_chunk(b"data: " + json.dumps(error).encode() + b"\n\n")
+            self._finish_chunked()
+            return
+        self._send(502, json.dumps(error).encode(), "application/json")
+
     # -- request handling ------------------------------------------------ #
 
     def do_GET(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler's naming
@@ -366,7 +420,9 @@ class _Proxy(BaseHTTPRequestHandler):
         try:
             body = json.loads(data)
         except ValueError:
-            self._send(response.status, data, content_type or "application/json")
+            # 200 and unreadable: relaying it hands the client provider bytes that no receipt
+            # covers, and the client's tolerance is not ours to assume. Fail closed.
+            self._refuse_unparseable(payload, "provider reply was not JSON", stream=False)
             return
 
         text, calls = _assistant_message(body)
@@ -397,6 +453,7 @@ class _Proxy(BaseHTTPRequestHandler):
 
         assembler = _Assembler()
         terminator = False
+        poisoned = None
         try:
             while True:
                 line = response.readline()
@@ -410,10 +467,17 @@ class _Proxy(BaseHTTPRequestHandler):
                     try:
                         assembler.feed(json.loads(chunk))
                     except ValueError:
-                        pass
+                        # Relayed-but-not-assembled is the worst of both: the client acts on text
+                        # the receipt never covered. Stop, and say why.
+                        poisoned = f"stream carried an unparseable chunk: {chunk[:60]!r}"
+                        break
                 self._write_chunk(line)
         finally:
             response.close()
+
+        if poisoned:
+            self._refuse_unparseable(payload, poisoned, stream=True)
+            return
 
         if assembler.error and not assembler.text and not assembler.calls:
             # The provider itself failed mid-stream; there is no claim to seal.

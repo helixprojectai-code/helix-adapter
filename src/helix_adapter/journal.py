@@ -28,6 +28,9 @@ from typing import Any
 from .merkle import MerkleTree
 
 INFERENCE_RECEIPT = "inference_receipt"
+#: An exchange that was refused before it could be sealed as content — unreadable reply, or a
+#: stream that stopped being parseable. Distinct from a receipt because no assistant turn exists.
+INFERENCE_REFUSAL = "inference_refusal"
 ACTION_INTENT = "action_intent"
 ACTION_OUTCOME = "action_outcome"
 

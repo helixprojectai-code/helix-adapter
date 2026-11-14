@@ -1,0 +1,120 @@
+# Copyright 2026 Helix AI Innovations Inc.
+# SPDX-License-Identifier: Apache-2.0
+
+"""A policy engine that cannot judge a request must stop it, not hand it to the static map.
+
+``routing.cedar`` denies by default and, under test, refuses type-confused context exactly as it
+should: ``task_complexity`` as the string "9" raises an evaluation error rather than comparing
+truthily, ``has_consent`` as the string "true" fails the privacy forbid, and a declared evidence
+conflict goes to the judge lane. The gap was on our side of the call. ``cedar_route`` counted every
+non-permit — including *errors* — as "no pool matched", and the no-match branch routes from a static
+table with an empty ``policy_hash``. So a request the engine could not evaluate skipped the policy
+instead of being stopped by it, and the receipt recorded a static route, which looks unremarkable.
+
+These tests pin the difference between "the engine judged this and said no" and "the engine could
+not judge this at all".
+"""
+
+import json
+import sys
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# foundry is a service, not a library: it imports the vector store and an embedder at module scope.
+# Neither is reachable from the routing logic, so they are stubbed rather than installed.
+for name in ("qdrant_client", "qdrant_client.models", "sentence_transformers"):
+    if name not in sys.modules:
+        module = ModuleType(name)
+        module.QdrantClient = type("QdrantClient", (), {"__init__": lambda self, *a, **k: None})
+        module.Distance = type("Distance", (), {"COSINE": "cosine"})
+        module.PointStruct = type("PointStruct", (), {})
+        module.VectorParams = type("VectorParams", (), {})
+        module.SentenceTransformer = type(
+            "SentenceTransformer", (), {"__init__": lambda self, *a, **k: None}
+        )
+        sys.modules[name] = module
+
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "src"))
+
+from foundry import foundry  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    "context",
+    [
+        {"task_complexity": "9"},  # string where the schema wants a long
+        {"data_processing": True, "has_consent": "true"},  # string where the schema wants a bool
+        {"evidence_conflict": "true"},
+        {"task_complexity": ["9"]},
+    ],
+    ids=["complexity-string", "consent-string", "conflict-string", "complexity-list"],
+)
+def test_a_context_the_engine_cannot_judge_is_refused_not_routed(context):
+    route = foundry.cedar_route(dict(context))
+    assert route["model"] is None, (
+        f"a context Cedar could not evaluate was routed to {route['model']} "
+        f"via pool {route['pool']!r} — the gate was skipped rather than closed"
+    )
+    assert route["pool"] == "refused"
+    assert route["decision"] == "context_refused"
+    assert route["matched_policy"] == "routing_schema_preflight"
+    assert "routing.schema" in route["reason"]
+
+
+def test_a_declared_conflict_is_not_routed_to_a_general_model():
+    """Policy 9 permits a conflict only to the judge lane; policy 10 forbids the general pools.
+
+    The judge lane has no model in this deployment (see the tripwire test below), so there is no
+    permitted destination. The correct answer is then to refuse — before this change the deny was
+    read as "no match" and the static table supplied ``deepseek-4-pro``, which is the pool the
+    forbid exists to keep a conflict away from.
+    """
+    route = foundry.cedar_route({"evidence_conflict": True})
+    assert route["model"] is None, f"a conflict was routed to {route['model']}"
+    assert route["decision"] == "denied_by_policy"
+    assert route["matched_policy"].startswith("forbid:")
+    assert route["policy_hash"], "a judged denial must name the policy it was denied under"
+
+
+def test_personal_data_without_consent_is_refused_by_policy():
+    """Policy 6 forbids the general pools; the static fallback used to answer it anyway."""
+    route = foundry.cedar_route({"data_processing": True})
+    assert route["model"] is None, f"personal data without consent went to {route['model']}"
+    assert route["decision"] == "denied_by_policy"
+
+
+def test_consent_is_permitted_and_routes():
+    """The same context with consent is allowed, so the refusal above is the consent gate."""
+    route = foundry.cedar_route({"data_processing": True, "has_consent": True})
+    assert route["model"] is not None
+    assert route["pool"] in ("high_capability", "cost_optimized")
+
+
+def test_the_judge_lane_named_by_the_policy_has_no_model_in_this_deployment():
+    """Tripwire, not a preference: the policy routes conflicts to a pool the deployment lacks.
+
+    When a judge model is added to ``pool_map`` this test fails, which is the point — the conflict
+    refusal above should then be revisited, because a permitted destination will exist.
+    """
+    deploy = json.loads((ROOT / "foundry" / "deployments" / "azure" / "models.json").read_text())
+    assert "judge_conflict" not in deploy["pool_map"]
+    assert "judge_conflict" in (ROOT / "foundry" / "routing.cedar").read_text()
+
+
+def test_an_undeclared_context_routes_statically_and_says_so():
+    """A clean no-match is different: it is the deny-list posture, and the receipt shows it.
+
+    This is deliberately not an error path. The routing policy is a deny-list — the pools exist to
+    stop specific things (a conflict reaching a general model, personal data without consent), not
+    to admit only pre-approved requests. What matters for an audit is that the static route is
+    visible: empty policy hash, ``static_fallback`` in the record.
+    """
+    route = foundry.cedar_route({})
+    assert route["pool"] == "static"
+    assert route["policy_hash"] == ""
+    assert route["matched_policy"].startswith("static_fallback")

@@ -135,6 +135,26 @@ def cedar_route(context: dict) -> dict:
     None-valued fields are dropped before evaluation.
     """
     context = {k: v for k, v in context.items() if v is not None}
+
+    # Pre-flight: verify the payload against the schema's declared types before Cedar sees it.
+    # Cedar's own strictness would turn a bad type into an evaluation error, and an error at this
+    # boundary is not a decision — it is the absence of one, which is exactly what a static
+    # fallback is happy to paper over.
+    try:
+        from .routing_context import ContextRejected, verify_context
+
+        context = verify_context(context, HERE / "routing.schema")
+    except ContextRejected as exc:
+        return {
+            "model": None,
+            "pool": "refused",
+            "decision": "context_refused",
+            "matched_policy": "routing_schema_preflight",
+            "policy_hash": "",
+            "policy_version": "1.7.3",
+            "reason": f"context did not verify against routing.schema: {exc}",
+        }
+
     try:
         from helix_adapter.cedar import CedarPolicy
 
@@ -147,6 +167,8 @@ def cedar_route(context: dict) -> dict:
         if policy._validation_error and "not installed" in str(policy._validation_error):
             raise ImportError(str(policy._validation_error))
 
+        errored = None
+        stopped_by = None
         for pool in MODEL_POOLS:
             decision = policy.evaluate(
                 principal='Helix::Agent::"foundry"',
@@ -164,6 +186,45 @@ def cedar_route(context: dict) -> dict:
                     "policy_version": "1.7.3",
                     "reason": decision.reason,
                 }
+            # An error is not a "no". Cedar could not judge this context; treating that as a
+            # non-match and routing statically is the classic fail-open — a malformed context
+            # skips the gate instead of being stopped by it.
+            if errored is None and (
+                "Evaluation error" in decision.reason or "[errors:" in decision.reason
+            ):
+                errored = decision.reason
+            # A bare "Deny" means nothing matched this pool. A deny that names a policy means a
+            # policy stopped the request, and a stop is not something to route around: the static
+            # fallback used to hand it to ACTION_MODEL_MAP, which is how a fired forbid (personal
+            # data without consent, a conflict reaching a general model) ended up answered anyway.
+            elif stopped_by is None and decision.reason and decision.reason != "Deny":
+                stopped_by = (pool, decision.reason)
+
+        if errored is not None:
+            return {
+                "model": None,
+                "pool": "refused",
+                "decision": "context_refused",
+                "matched_policy": "cedar_evaluation_error",
+                "policy_hash": policy.policy_hash or "",
+                "policy_version": "1.7.3",
+                "reason": f"policy engine could not judge this request: {errored}",
+            }
+
+        if stopped_by is not None:
+            pool, why = stopped_by
+            return {
+                "model": None,
+                "pool": "refused",
+                "decision": "denied_by_policy",
+                "matched_policy": f"forbid:{why}",
+                "policy_hash": policy.policy_hash or "",
+                "policy_version": "1.7.3",
+                "reason": (
+                    f"a routing policy denied this request at pool {pool!r} ({why}); the routing "
+                    f"table does not override a deny"
+                ),
+            }
 
         # No policy matched — fall back to static routing
         action = context.get("action_type", "default")
@@ -1426,6 +1487,8 @@ async def routed_chat(req: RoutedChatRequest, request: Request, _key: dict = Dep
 
     # Cedar-driven routing
     route = cedar_route(context)
+    if not route.get("model"):
+        raise HTTPException(403, f"[SAFETY REFUSAL] {route['reason']}")
 
     adapter, label, usage = build_adapter(route["model"])
     try:
@@ -1561,6 +1624,8 @@ async def session_start(
         "locale": req.locale,
     }
     route = cedar_route(context)
+    if not route.get("model"):
+        raise HTTPException(403, f"[SAFETY REFUSAL] {route['reason']}")
     try:
         session, label, _ = build_session(route["model"])
     except ValueError as e:
