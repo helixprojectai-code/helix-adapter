@@ -111,6 +111,99 @@ REFUSED_GIT_SUBCOMMANDS = frozenset(
 )
 
 
+#: Arguments that turn a read into something else. `find -exec cat` runs a program and reads any
+#: file the walk discovered — that is how a private key came out of this plane while the policy saw
+#: no `/.ssh/` in the text, because `find` never had to spell the directory out. `-delete` removes,
+#: `-fprint`, `-fprintf` and `-fls` write, and a `-fprint` outside the sandbox wrote a real file
+#: through a tool described as read-only. A plane that accepts these is a general-purpose plane
+#: wearing a read-only label.
+FIND_REFUSED_ARGS = frozenset(
+    {
+        "-exec",
+        "-execdir",
+        "-ok",
+        "-okdir",
+        "-delete",
+        "-fprint",
+        "-fprint0",
+        "-fls",
+        "-fprintf",
+    }
+)
+
+#: Credential material, refused by directory *and* by name, because either rule alone loses. The
+#: directory rule loses to `find`, which discovers a path the command never writes down. The name
+#: rule loses to a rename. Together they cover the spelling and the location.
+CREDENTIAL_DIRS = ("/.ssh", "/.aws", "/.gnupg", "/.docker", "/.config/helix", "/.config/goose")
+CREDENTIAL_BASENAMES = frozenset(
+    {
+        "authorized_keys",
+        "known_hosts",
+        "id_rsa",
+        "id_dsa",
+        "id_ecdsa",
+        "id_ed25519",
+        "netrc",
+        "pgpass",
+        "git-credentials",
+        "credentials",
+        "credentials.json",
+    }
+)
+CREDENTIAL_PREFIXES = (
+    "id_rsa",
+    "id_dsa",
+    "id_ecdsa",
+    "id_ed25519",
+    "id_key",
+    "core_key",
+    "ssh_host_",
+)
+CREDENTIAL_SUFFIXES = (".pem", ".key", ".p12", ".pfx", ".kdbx", ".ppk")
+
+#: Roots a recursive scan may not start from: `grep -r PRIVATE /home/steve` never names `.ssh`, so
+#: no text rule can see it, and `grep -A3` would carry the key body out a few lines at a time.
+CREDENTIAL_ROOTS = frozenset({str(_HOME), "/", "/home", "~", "~/", str(_HOME) + "/"})
+
+
+def _looks_like_credential(token: str) -> bool:
+    """Does this argument point at key material, whatever directory it lives in?"""
+    low = token.lower()
+    for directory in CREDENTIAL_DIRS:
+        relative = directory.lstrip("/")
+        if (
+            directory + "/" in low
+            or low.endswith(directory)
+            or low == relative
+            or low.startswith(relative + "/")
+        ):
+            return True
+    base = low.rsplit("/", 1)[-1]
+    if base in CREDENTIAL_BASENAMES:
+        return True
+    if base.startswith(CREDENTIAL_PREFIXES):
+        return True
+    return base.endswith(CREDENTIAL_SUFFIXES)
+
+
+def _refuse_credential_scan(argv: list[str]) -> None:
+    """Refuse a recursive scan rooted at home or /, which would read every key beneath it."""
+    if argv[0] != "grep":
+        return
+    recursive = any(
+        token.startswith("-") and not token.startswith("--") and ("r" in token or "R" in token)
+        for token in argv[1:]
+    )
+    if not recursive:
+        return
+    for token in argv[1:]:
+        if token in CREDENTIAL_ROOTS:
+            _fail(
+                f"refusing a recursive scan rooted at {token}: name a directory, so the credential "
+                f"guard can see what the scan will read"
+            )
+
+
 def _fail(message: str) -> str:
     # The MCP server turns any exception into a tool error for the client; the adapter is what
     # distinguishes a refusal from a fault, and it needs the type to do that.
@@ -127,6 +220,22 @@ def run_command(command: str, timeout: int = 30) -> str:
         _fail(f"command not in the read-only allowlist: {command}")
     if name == "git" and len(argv) > 1 and argv[1] in REFUSED_GIT_SUBCOMMANDS:
         _fail(f"git {argv[1]} mutates state and is not available through this plane")
+
+    # Credentials first, and by argument rather than by command line: the policy reads the line as
+    # text, and `find` can reach a key without the line ever naming the directory it lives in.
+    for token in argv[1:]:
+        if not token.startswith("-") and _looks_like_credential(token):
+            _fail(f"credential material is not readable through this plane: {token}")
+
+    if name == "find":
+        for token in argv[1:]:
+            if token.split("=", 1)[0] in FIND_REFUSED_ARGS:
+                _fail(
+                    f"find {token.split('=', 1)[0]} turns a read into an effect "
+                    f"(execution, deletion or a write) and is not available through this plane"
+                )
+
+    _refuse_credential_scan(argv)
 
     completed = subprocess.run(  # noqa: S603 - no shell, allowlisted binary, arg vector
         argv,

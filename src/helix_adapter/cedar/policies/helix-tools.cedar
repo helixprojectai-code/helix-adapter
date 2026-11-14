@@ -100,6 +100,44 @@ when {
     || context.command like "*helix-sidecar.env*"
 };
 
+// ── A read that walks the filesystem is not the read the allowlist imagined ──
+//
+// `find` reaches a file without naming its directory, so the credential rule above never sees the
+// path: `find ~ -name core_key* -exec cat {} +` printed a private key while matching no pattern in
+// this file. Belt to the executor's braces, since the executor is where the argv is known.
+
+forbid(
+    principal is Helix::Agent,
+    action == Helix::Action::"helix_run_command",
+    resource is Helix::Environment
+)
+when {
+    context.command like "*-exec*"
+    || context.command like "*-delete*"
+    || context.command like "*-fprint*"
+    || context.command like "*-fls*"
+    || context.command like "*-ok *"
+};
+
+// Key material by name, so a key outside a credential directory is still refused.
+
+forbid(
+    principal is Helix::Agent,
+    action == Helix::Action::"helix_run_command",
+    resource is Helix::Environment
+)
+when {
+    context.command like "*id_rsa*"
+    || context.command like "*id_ed25519*"
+    || context.command like "*id_ecdsa*"
+    || context.command like "*id_dsa*"
+    || context.command like "*authorized_keys*"
+    || context.command like "*.pem*"
+    || context.command like "*.ssh*"
+    || context.command like "*.aws*"
+    || context.command like "*.gnupg*"
+};
+
 // ── File writes, confined to the sandbox ─────────────────────────────────
 
 permit(
