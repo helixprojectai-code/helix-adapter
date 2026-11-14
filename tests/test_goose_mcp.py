@@ -209,8 +209,11 @@ def test_a_refused_action_is_recorded_as_a_refusal(tmp_path):
 
     sealed = rows(ledger)
     assert [row["leaf_type"] for row in sealed] == ["action_intent", "action_outcome"]
-    assert sealed[-1]["verdict"] == "failed"
+    # A guard refusal is a decision, not a malfunction: `denied`, so a reader can tell it apart
+    # from a tool that broke.
+    assert sealed[-1]["verdict"] == "denied"
     assert "/etc/passwd" in (sealed[-1]["reason"] or ""), "the record should name what was refused"
+    assert "refused by tool guard" in (sealed[-1]["reason"] or "")
 
 
 def test_an_unknown_tool_is_a_protocol_error_and_writes_nothing(tmp_path):
@@ -289,4 +292,39 @@ def test_a_destructive_command_is_refused_by_default(tmp_path, command):
     )
 
     assert by_id(responses, "bad")["result"]["isError"] is True
+    assert [row["verdict"] for row in rows(ledger)] == [
+        "proposed",
+        "denied",
+    ], "a command outside the allowlist is a guard refusal, not a fault"
+
+
+def test_a_tool_that_breaks_is_sealed_as_failed_not_denied(tmp_path):
+    """A fault and a refusal must not read the same in the ledger.
+
+    Writing over a directory is not something the guard blocks — the guard allows the path
+    and the filesystem refuses it. That is a malfunction, and it seals as `failed`.
+    """
+    ledger = tmp_path / "ledger.db"
+    sandbox = tmp_path / "sandbox"
+    sandbox.mkdir()
+    (sandbox / "adir").mkdir()
+
+    responses = speak(
+        ledger,
+        sandbox,
+        [
+            {
+                "jsonrpc": "2.0",
+                "id": "fault",
+                "method": "tools/call",
+                "params": {
+                    "name": "helix_write_file",
+                    "arguments": {"path": "adir", "content": "nope"},
+                },
+            }
+        ],
+    )
+
+    assert by_id(responses, "fault")["result"]["isError"] is True
     assert [row["verdict"] for row in rows(ledger)] == ["proposed", "failed"]
+    assert "refused" not in (rows(ledger)[-1]["reason"] or "")

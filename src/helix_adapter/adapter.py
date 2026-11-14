@@ -90,6 +90,16 @@ class HelixSecurityViolation(Exception):
         self.context = context or {}
 
 
+class ToolRefused(Exception):
+    """Raised by a tool when its own guard blocks the action deliberately.
+
+    Distinct from a Cedar denial (nothing was consulted — there is no policy and no decision
+    object) and from an ordinary exception (which means the tool broke). The ledger records it
+    as ``denied``, because "attempted and blocked" and "attempted and crashed" are different
+    facts about a system and a reader of the ledger must not have to guess which happened.
+    """
+
+
 class HelixAdapter:
     """
     Constitutional wrapper for any AI model with optional Cedar action gating.
@@ -366,14 +376,22 @@ class HelixAdapter:
                     try:
                         result = original_func(*args, **kwargs)
                     except BaseException as exc:
+                        # A refusal is an outcome the guard chose; anything else is a fault.
+                        # Sealing both as "failed" would erase the difference for whoever
+                        # reads this ledger afterwards.
+                        refused = isinstance(exc, ToolRefused)
                         self._seal_action(
                             phase="outcome",
-                            verdict="failed",
+                            verdict="denied" if refused else "failed",
                             action=action,
                             action_id=action_id,
                             tool_call=tool_call,
                             decision=decision,
-                            reason=f"{type(exc).__name__}: {exc}",
+                            reason=(
+                                f"refused by tool guard: {exc}"
+                                if refused
+                                else f"{type(exc).__name__}: {exc}"
+                            ),
                         )
                         raise
 
@@ -433,13 +451,20 @@ class HelixAdapter:
                     try:
                         result = original_func(*args, **kwargs)
                     except BaseException as exc:
+                        # Same distinction as the gated path: a guard refusal is a decision,
+                        # a raised exception is a fault, and the ledger must not merge them.
+                        refused = isinstance(exc, ToolRefused)
                         self._seal_action(
                             phase="outcome",
-                            verdict="failed",
+                            verdict="denied" if refused else "failed",
                             action=action,
                             action_id=action_id,
                             tool_call=tool_call,
-                            reason=f"{type(exc).__name__}: {exc}",
+                            reason=(
+                                f"refused by tool guard: {exc}"
+                                if refused
+                                else f"{type(exc).__name__}: {exc}"
+                            ),
                         )
                         raise
                     self._seal_action(

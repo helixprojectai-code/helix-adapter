@@ -42,7 +42,7 @@ for _candidate in (
         sys.path.insert(0, str(_candidate))
         break
 
-from helix_adapter.adapter import HelixAdapter  # noqa: E402
+from helix_adapter.adapter import HelixAdapter, ToolRefused  # noqa: E402
 from helix_adapter.session import HelixSession  # noqa: E402
 from helix_adapter.store import SQLiteReceiptStore  # noqa: E402
 
@@ -112,7 +112,9 @@ REFUSED_GIT_SUBCOMMANDS = frozenset(
 
 
 def _fail(message: str) -> str:
-    raise ValueError(message)
+    # The MCP server turns any exception into a tool error for the client; the adapter is what
+    # distinguishes a refusal from a fault, and it needs the type to do that.
+    raise ToolRefused(message)
 
 
 def run_command(command: str, timeout: int = 30) -> str:
