@@ -10,6 +10,7 @@ GET  /receipts                   ->  all stored receipts as JSON
 
 import asyncio
 import collections
+import hashlib
 import hmac
 import json
 import os
@@ -26,8 +27,11 @@ from openai import OpenAI
 from pydantic import BaseModel
 
 from helix_adapter import CONSTITUTIONAL_PROMPT, HelixAdapter, trialgate
+from helix_adapter.cedar import CedarPolicy
 from helix_adapter.drift import compute_drift
 from helix_adapter.markers import extract_claims, validate_response
+from helix_adapter.receipt import make_receipt
+from helix_adapter.store import JsonlReceiptStore
 
 HERE = Path(__file__).parent
 TEMPLATE_FILE = HERE / "templates" / "page.html"
@@ -168,7 +172,61 @@ def _default_model_fn(msgs):
 
 
 foundry_client = _client  # kept for callers that reach for the module-level client
-adapter = HelixAdapter(model_fn=_default_model_fn, model_name=_model_label)
+
+# The release gate. Built here, not in the health probe, because a gate that only the health
+# endpoint constructs is a policy file with a reassuring readout — the exchange path has to be the
+# thing holding it.
+release_gate = CedarPolicy()
+
+RELEASE_ACTION = 'Helix_Governance::Action::"respond"'
+RELEASE_PRINCIPAL = 'Helix::Agent::"trial-lane"'
+RELEASE_RESOURCE = 'Helix::Environment::"trial-lane"'
+
+
+def _release_decision(validation: dict, marker_count: int, drift: float):
+    """Ask the action gate whether this answer may leave the building.
+
+    The context is the Duck Gate's finding in a form Cedar can check: counts, not prose. `drift` is
+    recorded rather than enforced for now — see the comment on the permit in helix.policy.
+    """
+    context = {
+        "drift_score": float(drift or 0.0),
+        "marker_count": int(marker_count),
+        "has_valid_receipt": bool(validation["compliant"]),
+        "issue_count": len(validation["issues"]),
+        "attestations": len(validation.get("record_attestations") or []),
+        "authority_claims": len(validation.get("authority_claims") or []),
+    }
+    decision = release_gate.evaluate(
+        principal=RELEASE_PRINCIPAL,
+        action=RELEASE_ACTION,
+        resource=RELEASE_RESOURCE,
+        context=context,
+    )
+    return decision, context
+
+
+def _refusal_notice(validation: dict, decision) -> str:
+    """What the visitor gets instead of an answer the gate refused to release."""
+    findings = "; ".join(validation["issues"]) or "the release gate refused this answer"
+    return (
+        "[UNCERTAIN] Answer withheld. The model produced a response and the gate refused to "
+        f"release it: {findings}. Decision: {decision.reason}. "
+        "This exchange is recorded as a refusal, with a hash of the withheld answer, and the "
+        "response itself was not served."
+    )
+
+
+# The store the gate requires: the same append-only file the trial page serves from, so an armed
+# gate has one ledger rather than a durable record plus a second one nobody reads.
+lane_store = JsonlReceiptStore(Path(__file__).parent / "receipts.jsonl")
+
+adapter = HelixAdapter(
+    model_fn=_default_model_fn,
+    model_name=_model_label,
+    cedar_policy=release_gate,
+    store=lane_store,
+)
 
 # Bypass key for sp:none on compare endpoint — unset = disabled
 COMPARE_BYPASS_KEY = os.environ.get("HELIX_COMPARE_BYPASS_KEY", "")
@@ -725,10 +783,43 @@ async def chat(
         trialgate.abandon(visitor_id)
         raise HTTPException(502, f"Model call failed: {e}")
 
-    # Constitutional compliance validation (lenient mode: inject footer on violation)
+    # The action gate decides whether this answer is released. The Duck Gate's verdict travels as
+    # context; a response it flagged cannot be permitted, because `has_valid_receipt` is false and
+    # attestation or authority findings hit an explicit forbid.
+    refused = False
+    model_answer = result.response
     try:
-        validation = validate_response(result.response)
-        if not validation["compliant"]:
+        validation = validate_response(model_answer)
+        marker_count = sum(1 for claim in result.claims if claim.get("label"))
+        decision, gate_context = _release_decision(validation, marker_count, result.drift)
+        gate_record = {
+            "authorized": bool(decision.authorized),
+            "reason": decision.reason,
+            "policy_hash": decision.policy_hash,
+            "action": RELEASE_ACTION,
+            "context": gate_context,
+        }
+        if not decision.authorized:
+            refused = True
+            print(f"[CEDAR REFUSED] {decision.reason} :: {validation['issues']}", flush=True)
+            result.response = _refusal_notice(validation, decision)
+            result.claims = []
+            result.receipt = make_receipt(
+                user_message=req.message,
+                assistant_response=result.response,
+                claims=[],
+                model=adapter.model_name,
+                constitutional_prompt=CONSTITUTIONAL_PROMPT,
+                drift_score=result.drift,
+                drift_method=adapter.drift_method,
+                cedar_status=adapter.cedar_status(),
+                # Judged on the answer, recorded as the refusal that reached the visitor.
+                compliance_text=model_answer,
+                cedar_decision=gate_record,
+                withheld_sha256=hashlib.sha256(model_answer.encode()).hexdigest()[:16],
+                refusal_reason="; ".join(validation["issues"])[:300],
+            )
+        elif not validation["compliant"]:
             print(f"[CONSTITUTIONAL VIOLATION] {validation['issues']}", flush=True)
             footer = (
                 f"\n\n[UNCERTAIN] Constitutional audit note: the preceding response "
@@ -740,9 +831,6 @@ async def chat(
             # Re-extract claims and drift with the footer included
             result.claims = extract_claims(result.response)
             result.drift = compute_drift(result.response, result.claims)
-            # Rebuild receipt
-            from helix_adapter.receipt import make_receipt
-
             result.receipt = make_receipt(
                 user_message=req.message,
                 assistant_response=result.response,
@@ -751,6 +839,22 @@ async def chat(
                 constitutional_prompt=CONSTITUTIONAL_PROMPT,
                 drift_score=result.drift,
                 drift_method=adapter.drift_method,
+                cedar_status=adapter.cedar_status(),
+                cedar_decision=gate_record,
+            )
+        else:
+            # Rebuilt rather than patched: the receipt sealed its own hash when the adapter made
+            # it, so adding fields afterwards produces a row that cannot be verified.
+            result.receipt = make_receipt(
+                user_message=req.message,
+                assistant_response=result.response,
+                claims=result.claims,
+                model=adapter.model_name,
+                constitutional_prompt=CONSTITUTIONAL_PROMPT,
+                drift_score=result.drift,
+                drift_method=adapter.drift_method,
+                cedar_status=adapter.cedar_status(),
+                cedar_decision=gate_record,
             )
     except Exception as e:
         print(f"[VALIDATION ERROR] {e}", flush=True)
@@ -763,6 +867,7 @@ async def chat(
     after = trialgate.check(visitor_id)
     return {
         "response": result.response,
+        "refused": refused,
         "claims": result.claims,
         "receipt": result.receipt,
         "trial": {
@@ -803,6 +908,10 @@ async def health():
             # truthful report, so report the receipt's view and name it as such.
             "cedar_gate_in_path": bool(in_path.get("active")),
             "cedar_gate_status": in_path.get("status"),
+            # What the gate decides on the exchange path, not just that it exists.
+            "cedar_release_action": RELEASE_ACTION,
+            "cedar_release_available": release_gate.is_available,
+            "cedar_release_policy_hash": release_gate.policy_hash,
         }
     except Exception:
         cedar_info = {"cedar": "not available"}

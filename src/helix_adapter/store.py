@@ -15,8 +15,10 @@ At-rest tampering (direct DB edits) is detected on first load after process star
 from __future__ import annotations
 
 import json
+import os
 import random
 import sqlite3
+import threading
 import time
 from abc import ABC, abstractmethod
 from pathlib import Path
@@ -338,3 +340,63 @@ class SQLiteReceiptStore(ReceiptStore):
             conn.execute("DELETE FROM receipts WHERE session_id=?", (session_id,))
         self._verified.discard(session_id)
         self._cache.pop(session_id, None)
+
+
+class JsonlReceiptStore(ReceiptStore):
+    """A ledger that is one append-only JSONL file — the format the trial lane already serves.
+
+    The lane's visitor-facing ledger is `widget/receipts.jsonl`, and an armed gate is not allowed to
+    run without something durable behind it (see `HelixAdapter.__init__`). Rather than stand up a
+    second ledger in SQLite and have two answers to "what happened", this store writes to the file
+    the page reads.
+
+    Deletion is refused: a receipt that can be removed is not a receipt. The SQLite store offers
+    `delete_session` for working sessions; here it raises, because this file is a record.
+    """
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path).expanduser()
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
+
+    def _rows(self) -> List[dict]:
+        if not self.path.exists():
+            return []
+        rows = []
+        with self.path.open("r", encoding="utf-8") as handle:
+            for line in handle:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rows.append(json.loads(line))
+                except json.JSONDecodeError:
+                    continue  # a torn tail from a crash mid-write is skipped, not fatal
+        return rows
+
+    def save(self, receipt: dict) -> None:
+        with self._lock:
+            with self.path.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(receipt, sort_keys=True, default=str) + "\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+
+    def all_receipts(self) -> List[dict]:
+        return self._rows()
+
+    def get_session(self, session_id: str) -> List[dict]:
+        return [row for row in self._rows() if row.get("session_id") == session_id]
+
+    def list_sessions(self) -> List[str]:
+        seen = []
+        for row in self._rows():
+            sid = row.get("session_id")
+            if sid and sid not in seen:
+                seen.append(sid)
+        return seen
+
+    def delete_session(self, session_id: str) -> None:
+        raise LedgerConflict(
+            "JsonlReceiptStore is an append-only record; deleting a session would erase the "
+            "evidence the store exists to keep."
+        )

@@ -81,7 +81,14 @@ namespace Helix_Governance {
         context: {
             drift_score: decimal,
             marker_count: Long,
-            has_valid_receipt: Bool
+            has_valid_receipt: Bool,
+            // Added when the release gate was wired into the trial lane: the validator's
+            // findings are what the gate should decide on, and a count is checkable in policy
+            // while a prose issue string is not. Optional, because a caller that passes only the
+            // original three fields must still evaluate rather than error into a deny.
+            issue_count?: Long,
+            attestations?: Long,
+            authority_claims?: Long
         }
     };
 }

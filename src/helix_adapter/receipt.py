@@ -178,6 +178,10 @@ def make_receipt(
     drift_method: str = "char",
     temperature: float | None = None,
     cedar_status: dict | None = None,
+    compliance_text: str | None = None,
+    cedar_decision: dict | None = None,
+    withheld_sha256: str | None = None,
+    refusal_reason: str | None = None,
 ) -> dict:
     """Create a tamper-evident receipt for a constitutional exchange.
 
@@ -191,6 +195,15 @@ def make_receipt(
         drift_method: Drift calculation method used.
         temperature: Model temperature used for this exchange.
         cedar_status: Cedar gate state — active/fail_closed/not_configured.
+        compliance_text: The text compliance is judged on, when that is not what the visitor
+            received. A refused answer is withheld, so `assistant_response` holds the refusal
+            notice — but the verdict on the receipt belongs to the answer that was judged, not to
+            the notice explaining why it never left.
+        cedar_decision: The release gate's verdict and the context it saw. Recorded because a
+            refusal that leaves no trace of its inputs cannot be argued with later.
+        withheld_sha256: Short hash of the answer that was withheld, so the refused output stays
+            accountable without writing a fabrication into the ledger as the system's answer.
+        refusal_reason: The validator's findings, truncated for the record.
 
     Returns:
         A dict with all receipt fields and a SHA-256 hash.
@@ -202,7 +215,9 @@ def make_receipt(
         time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(ts))
         + f".{int((ts % 1) * 1_000_000_000):09d}Z"
     )
-    compliance = validate_response(assistant_response)
+    compliance = validate_response(
+        compliance_text if compliance_text is not None else assistant_response
+    )
     receipt = {
         # Same reasoning as action receipts: `payload + ts` collides for two identical prompts
         # answered in the same clock tick, and an in-place overwrite looks like nothing at all.
@@ -222,6 +237,14 @@ def make_receipt(
         "constitutional_compliant": compliance["compliant"],
         "constitutional_issues": compliance["issues"],
     }
+    # Only present on the rows that need them, so a receipt written before the release gate
+    # existed keeps the exact field set it was hashed with.
+    if cedar_decision is not None:
+        receipt["cedar_decision"] = cedar_decision
+    if withheld_sha256 is not None:
+        receipt["withheld_sha256"] = withheld_sha256
+    if refusal_reason is not None:
+        receipt["refusal_reason"] = refusal_reason
     receipt["canonical_version"] = "1.0"
     # Self-hash: the receipt seals itself (hash field is NOT part of the canonical content)
     receipt_hash = hashlib.sha256(receipt_hash_bytes(receipt)).hexdigest()

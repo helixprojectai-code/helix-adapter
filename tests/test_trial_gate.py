@@ -40,6 +40,13 @@ class _Stub:
     # The page names the lane that answered from the adapter's own label, so the stand-in carries
     # the attribute the real HelixAdapter has.
     model_name = "stub lane (trial-gate test)"
+    # The exchange path now asks the adapter two more questions: which drift method it used, and
+    # what the Cedar gate reports. A stand-in that answers only `chat` is not a stand-in for the
+    # adapter any more — the refusal path needs both to seal its receipt.
+    drift_method = "char"
+
+    def cedar_status(self):
+        return {"active": True, "status": "active", "error": None, "policy_hash": "stub"}
 
     def __init__(self, fail: bool = False):
         self.calls = 0

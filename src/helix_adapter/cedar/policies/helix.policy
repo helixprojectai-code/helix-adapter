@@ -10,6 +10,11 @@
 // DUCK GATE — Response governance
 // Permit responses that meet constitutional standards.
 // ---------------------------------------------------------------------------
+// The trial lane consults this before any answer leaves the building. `has_valid_receipt` carries
+// the Duck Gate's verdict, so a response the text validator flagged cannot be released by the
+// action gate either — two independent noes rather than one.
+//
+// The 0.17 ceiling is Policy 007 and stays enforced here, not relaxed to suit the lane's numbers.
 permit(
     principal is Helix::Agent,
     action == Helix_Governance::Action::"respond",
@@ -19,6 +24,18 @@ when {
     context.has_valid_receipt &&
     context.marker_count >= 1 &&
     context.drift_score.lessThan(decimal("0.17"))
+};
+
+// A model cannot establish system state, and a message cannot authorise an action. Those are not
+// formatting problems to be annotated away; the answer is withheld.
+forbid(
+    principal is Helix::Agent,
+    action == Helix_Governance::Action::"respond",
+    resource
+)
+when {
+    (context has attestations && context.attestations > 0) ||
+    (context has authority_claims && context.authority_claims > 0)
 };
 
 // ---------------------------------------------------------------------------
