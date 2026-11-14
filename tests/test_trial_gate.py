@@ -183,27 +183,34 @@ def test_remaining_counts_are_reported_to_the_page(widget):
     assert body["trial"]["visitor_remaining"] == 1
     assert body["trial"]["global_remaining"] == 2
 
+
 def test_a_visitor_never_sees_another_visitors_exchange(widget, monkeypatch, tmp_path):
     """Other visitors' words must not reach the page.
 
-    People paste what they should not paste. This endpoint used to render the last ten receipts into a
-    history block for whoever asked, and the page additionally pulled /receipts on load, so anything
-    one visitor typed was readable by the next. The property worth a test is the negative one.
+    People paste what they should not paste. This endpoint used to render the last ten
+    receipts into a history block for whoever asked, and the page additionally pulled
+    /receipts on load, so anything one visitor typed was readable by the next. The property
+    worth a test is the negative one.
     """
     import json as _json
 
     marker = "another-visitors-private-note-8f21"
     receipts = tmp_path / "receipts.jsonl"
-    receipts.write_text(_json.dumps({
-        "exchange_id": "seeded-1",
-        "hash": "a" * 64,
-        "timestamp": 1.0,
-        "model": "some other lane",
-        "user_message": marker,
-        "assistant_response": "an answer that belongs to somebody else",
-        "claims": [{"label": "FACT"}],
-        "drift_score": 0.0,
-    }) + "\n")
+    receipts.write_text(
+        _json.dumps(
+            {
+                "exchange_id": "seeded-1",
+                "hash": "a" * 64,
+                "timestamp": 1.0,
+                "model": "some other lane",
+                "user_message": marker,
+                "assistant_response": "an answer that belongs to somebody else",
+                "claims": [{"label": "FACT"}],
+                "drift_score": 0.0,
+            }
+        )
+        + "\n"
+    )
     monkeypatch.setattr(widget, "RECEIPTS_FILE", receipts)
 
     body = TestClient(widget.app).get("/").text
@@ -223,7 +230,9 @@ def test_receipt_export_takes_the_operator_key(widget, monkeypatch):
     client = TestClient(widget.app)
     assert client.get("/receipts").status_code == 401
     assert client.get("/receipts", headers={"X-API-Key": "wrong"}).status_code == 401
-    assert client.get("/receipts", headers={"X-API-Key": "operator-key-not-a-real-one"}).status_code == 200
+    ok = client.get("/receipts", headers={"X-API-Key": "operator-key-not-a-real-one"})
+    assert ok.status_code == 200
+
 
 def test_the_page_carries_the_caution_the_research_use_and_the_deletion_route(widget):
     """A caution nobody can read is not a caution.
@@ -233,38 +242,46 @@ def test_the_page_carries_the_caution_the_research_use_and_the_deletion_route(wi
     actually take — an address plus the identifier to quote.
     """
     body = TestClient(widget.app).get("/").text
-    assert "Don&#x27;t paste anything you would mind storing" in body or "Don't paste anything you would mind storing" in body
+    caution = "Don&#x27;t paste anything you would mind storing"
+    assert caution in body or "Don't paste anything you would mind storing" in body
     assert "research" in body.lower()
     assert "spider@helixaiinnovations.ca" in body
     assert "exchange_id" in body
     assert 'id="forgetBtn"' in body
+
 
 def _seed_receipts(api, monkeypatch, tmp_path, scores, name="receipts.jsonl"):
     """Write one receipt per drift score, oldest first, and point the app at the file."""
     import json as _json
 
     f = tmp_path / name
-    f.write_text("".join(
-        _json.dumps({
-            "exchange_id": f"ex-{i}",
-            "timestamp": float(i),
-            "model": "seeded",
-            "user_message": f"question {i}",
-            "assistant_response": "answer",
-            "claims": [],
-            "drift_score": s,
-        }) + "\n"
-        for i, s in enumerate(scores)
-    ))
+    f.write_text(
+        "".join(
+            _json.dumps(
+                {
+                    "exchange_id": f"ex-{i}",
+                    "timestamp": float(i),
+                    "model": "seeded",
+                    "user_message": f"question {i}",
+                    "assistant_response": "answer",
+                    "claims": [],
+                    "drift_score": s,
+                }
+            )
+            + "\n"
+            for i, s in enumerate(scores)
+        )
+    )
     monkeypatch.setattr(api, "RECEIPTS_FILE", f)
     return f
 
 
 def test_the_coverage_gauge_averages_a_window_not_everything_ever(widget, monkeypatch, tmp_path):
-    """The front page shows coverage over a bounded recent window, and says how many answers that is.
+    """The front page shows coverage over a bounded recent window, and says how many
+    answers that is.
 
-    Ten clean exchanges and two poor ones must read 91.7%, not the process figure — and the page has to
-    name the window, or the number is unfalsifiable.
+    Ten clean exchanges and two poor ones must read 91.7%, not the process figure — and the
+    page has to name the window, or the number is unfalsifiable.
     """
     _seed_receipts(widget, monkeypatch, tmp_path, [0.0] * 10 + [0.5] * 2)
     body = TestClient(widget.app).get("/").text
