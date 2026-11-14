@@ -12,6 +12,7 @@ GPT-4o, Claude, or a local Llama without changing a line.
 
 from .adapter import HelixAdapter
 from .drift import compute_drift
+from .journal import SessionJournal, leaf_hash, verify_merkle
 from .markers import detect_nonstandard_markers, extract_claims, validate_response
 from .merkle import MerkleTree
 from .prompt import CONSTITUTIONAL_PROMPT, MARKERS
@@ -23,6 +24,9 @@ __all__ = [
     "HelixAdapter",
     "HelixSession",
     "MerkleTree",
+    "SessionJournal",
+    "leaf_hash",
+    "verify_merkle",
     "JointReceipt",
     "DriftThreshold",
     "InMemoryReceiptStore",

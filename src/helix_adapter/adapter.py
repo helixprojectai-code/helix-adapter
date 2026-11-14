@@ -37,6 +37,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
 from .drift import compute_drift
+from .journal import SessionJournal
 from .markers import extract_claims
 from .prompt import CONSTITUTIONAL_PROMPT, system_messages
 from .receipt import make_action_receipt, make_receipt
@@ -107,26 +108,34 @@ class HelixAdapter:
         drift_method: str = "char",
         cedar_policy: Optional["CedarPolicy"] = None,
         store: Optional[ReceiptStore] = None,
+        session: Any = None,
     ):
         self.model_fn = model_fn
         self.model_name = model_name
         self.drift_method = drift_method
         self._history: list[dict] = []
 
-        # Action ledger (optional). Without a store, a gated tool call leaves no record
-        # anywhere — the gate still denies, but nothing durable says it was attempted.
-        self.store = store
-        self.session_id = hashlib.sha256(f"{self.model_name}|{uuid.uuid4()}".encode()).hexdigest()[
-            :16
-        ]
+        # Action ledger. Without a store, a gated tool call leaves no record anywhere —
+        # the gate still denies, but nothing durable says it was attempted.
+        #
+        # Bind to a live session (``session=``) and the adapter seals into that session's
+        # ledger: one chain, one Merkle tree and one leaf sequence covering both what the
+        # model claimed and what the tool did. Standalone, it keeps a session of its own.
+        self.store = store or (getattr(session, "store", None) if session is not None else None)
+        self.session_id = (
+            session.session_id
+            if session is not None
+            else hashlib.sha256(f"{self.model_name}|{uuid.uuid4()}".encode()).hexdigest()[:16]
+        )
+        self._journal = (
+            session.journal if session is not None else SessionJournal(self.store, self.session_id)
+        )
         self._action_turn = 0
-        self._action_chain_hash = ""
         self._action_receipts: list[dict] = []
-        # Sealing is a critical section: read the turn, build the receipt, write it,
-        # advance the chain. Two threads inside it at once read the same parent hash and
-        # fork the chain. Only the ledger is serialised — tool bodies still run in
-        # parallel, because this lock is never held across a call.
-        self._seal_lock = threading.Lock()
+        # The journal serialises the ledger, but the strand's own turn number is claimed
+        # before sealing: two threads that both read it and increment afterwards write the
+        # same turn twice, and duplicate turns in one chain is the fork signature.
+        self._turn_lock = threading.Lock()
 
         # Cedar integration (optional)
         self.cedar_policy = cedar_policy
@@ -205,25 +214,29 @@ class HelixAdapter:
             context_json = json.dumps(context, sort_keys=True, default=str)
             context_hash = hashlib.sha256(context_json.encode()).hexdigest()[:16]
 
-        with self._seal_lock:
-            receipt = make_action_receipt(
-                session_id=self.session_id,
-                turn=self._action_turn,
-                model=self.model_name,
-                phase=phase,
-                verdict=verdict,
-                action=action,
-                action_id=action_id,
-                policy_hash=policy_hash or getattr(decision, "policy_hash", None),
-                reason=reason,
-                result_summary=(str(result)[:300] if result is not None else None),
-                context_hash=context_hash,
-                prev_chain_hash=self._action_chain_hash,
-            )
-            self.store.save(receipt)
-            self._action_chain_hash = receipt["chain_hash"]
-            self._action_turn += 1
-            self._action_receipts.append(receipt)
+        # The journal serialises the seal itself: sequence number, chain head and tree
+        # root are read-then-written together. Tool bodies still run in parallel — this
+        # lock is never held across a call.
+        with self._turn_lock:
+            turn = self._action_turn
+            self._action_turn = turn + 1
+
+        receipt = make_action_receipt(
+            session_id=self.session_id,
+            turn=turn,
+            model=self.model_name,
+            phase=phase,
+            verdict=verdict,
+            action=action,
+            action_id=action_id,
+            policy_hash=policy_hash or getattr(decision, "policy_hash", None),
+            reason=reason,
+            result_summary=(str(result)[:300] if result is not None else None),
+            context_hash=context_hash,
+            prev_chain_hash=self._journal.chain_hash,
+            journal=self._journal,
+        )
+        self._action_receipts.append(receipt)
         return receipt
 
     @property

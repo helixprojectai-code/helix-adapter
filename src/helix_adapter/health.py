@@ -26,6 +26,7 @@ import json
 import sys
 from pathlib import Path
 
+from .journal import verify_merkle
 from .receipt import unresolved_actions, verify_chain
 
 
@@ -45,12 +46,18 @@ def check_ledger(store) -> dict:
 
     sessions = []
     for session_id, rows in sorted(by_session.items()):
-        rows.sort(key=lambda r: (r.get("turn", 0), r.get("timestamp", "")))
+        # Ordered by leaf sequence, not by turn: tool calls advance the ledger without
+        # the model taking a turn, so turn order stops being seal order once the two
+        # strands share a session.
+        rows.sort(key=lambda r: (r.get("seq", 0), r.get("turn", 0), r.get("timestamp", "")))
         sessions.append(
             {
                 "session_id": session_id,
                 "receipts": len(rows),
                 "chain_ok": verify_chain(rows),
+                # The chain cannot see a leaf's type: that lives outside the receipt hash,
+                # so the tree has to be replayed too or a re-labelled row passes.
+                "merkle_ok": verify_merkle(rows),
             }
         )
 
@@ -66,7 +73,7 @@ def check_ledger(store) -> dict:
         for receipt in orphans
     ]
 
-    healthy = all(s["chain_ok"] for s in sessions) and not unresolved
+    healthy = all(s["chain_ok"] and s["merkle_ok"] for s in sessions) and not unresolved
     return {
         "healthy": healthy,
         "receipts": len(receipts),
@@ -78,15 +85,22 @@ def check_ledger(store) -> dict:
 def format_report(report: dict, db_path: str) -> str:
     """Human-readable form. Says what was checked, not just whether it passed."""
     chain = "ok" if all(s["chain_ok"] for s in report["sessions"]) else "BROKEN"
+    merkle = "ok" if all(s["merkle_ok"] for s in report["sessions"]) else "BROKEN"
     lines = [
         f"ledger: {db_path}",
         f"receipts: {report['receipts']}",
         f"sessions: {len(report['sessions'])}",
         f"chain: {chain}",
+        f"merkle: {merkle}",
         f"unresolved: {len(report['unresolved'])}",
         f"healthy: {'yes' if report['healthy'] else 'NO'}",
     ]
     for session in report["sessions"]:
+        if not session["merkle_ok"]:
+            lines.append(
+                f"  merkle break in session {session['session_id']} "
+                f"({session['receipts']} receipts) — a leaf's type or position was changed"
+            )
         if not session["chain_ok"]:
             lines.append(
                 f"  chain break in session {session['session_id']} "

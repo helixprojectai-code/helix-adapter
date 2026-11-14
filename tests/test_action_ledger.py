@@ -248,19 +248,25 @@ def test_concurrent_tool_calls_keep_the_chain_linear(tmp_path):
     for thread in threads:
         thread.join()
 
-    rows = sorted(_rows(db_path), key=lambda r: r["turn"])
+    rows = sorted(_rows(db_path), key=lambda r: r["seq"])
     assert len(rows) == calls * 2, f"expected {calls * 2} rows, got {len(rows)}"
 
+    seqs = [r["seq"] for r in rows]
+    assert seqs == list(range(calls * 2)), "the leaf sequence must have no gaps or repeats"
+
+    # Turn numbers are the strand's own counter, claimed before sealing, so they are
+    # unique but need not be in seal order. Uniqueness is the property that matters: two
+    # rows sharing a turn is what a fork looks like from outside.
     turns = [r["turn"] for r in rows]
     assert len(set(turns)) == len(
         turns
     ), f"{len(turns) - len(set(turns))} duplicate turn numbers: the chain forked"
 
-    # Replay: each row must hash from its predecessor's chain_hash.
+    # Replay in ledger order: each row must hash from its predecessor's chain_hash.
     previous = ""
     for row in rows:
         expected = hashlib.sha256((previous + row["hash"]).encode()).hexdigest()
-        assert row["chain_hash"] == expected, f"row at turn {row['turn']} does not link"
+        assert row["chain_hash"] == expected, f"row at seq {row['seq']} does not link"
         previous = row["chain_hash"]
 
     # And pairing must survive interleaving: every attempt has exactly one intent and

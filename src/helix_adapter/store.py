@@ -113,6 +113,7 @@ class SQLiteReceiptStore(ReceiptStore):
                     exchange_id   TEXT PRIMARY KEY,
                     session_id    TEXT NOT NULL,
                     turn          INTEGER NOT NULL,
+                    seq           INTEGER,
                     timestamp     TEXT NOT NULL,
                     drift_score   REAL,
                     drift_tier    TEXT,
@@ -121,6 +122,12 @@ class SQLiteReceiptStore(ReceiptStore):
                     payload       TEXT NOT NULL
                 )
             """)
+            # A store created before typed leaves has no seq column. Add it in place
+            # rather than refusing to open: existing receipts keep replaying (their seq
+            # stays NULL and orders by turn), new ones get a real position.
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(receipts)")}
+            if "seq" not in columns:
+                conn.execute("ALTER TABLE receipts ADD COLUMN seq INTEGER")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_session ON receipts(session_id, turn)")
 
     def save(self, receipt: dict) -> None:
@@ -130,13 +137,14 @@ class SQLiteReceiptStore(ReceiptStore):
         with self._conn() as conn:
             conn.execute(
                 """INSERT OR REPLACE INTO receipts
-                   (exchange_id, session_id, turn, timestamp, drift_score,
+                   (exchange_id, session_id, turn, seq, timestamp, drift_score,
                     drift_tier, hash, chain_hash, payload)
-                   VALUES (?,?,?,?,?,?,?,?,?)""",
+                   VALUES (?,?,?,?,?,?,?,?,?,?)""",
                 (
                     receipt["exchange_id"],
                     receipt["session_id"],
                     receipt["turn"],
+                    receipt.get("seq"),
                     receipt["timestamp"],
                     receipt.get("drift_score"),
                     receipt.get("drift_tier"),
@@ -159,7 +167,8 @@ class SQLiteReceiptStore(ReceiptStore):
         """
         with self._conn() as conn:
             rows = conn.execute(
-                "SELECT payload FROM receipts ORDER BY timestamp ASC, turn ASC, rowid ASC"
+                """SELECT payload FROM receipts
+                   ORDER BY session_id ASC, COALESCE(seq, 0) ASC, timestamp ASC, rowid ASC"""
             ).fetchall()
         return [json.loads(r["payload"]) for r in rows]
 
@@ -170,7 +179,8 @@ class SQLiteReceiptStore(ReceiptStore):
         # First load in this process: verify at-rest data
         with self._conn() as conn:
             rows = conn.execute(
-                "SELECT payload FROM receipts WHERE session_id=? ORDER BY turn ASC",
+                """SELECT payload FROM receipts WHERE session_id=?
+                   ORDER BY COALESCE(seq, 0) ASC, turn ASC""",
                 (session_id,),
             ).fetchall()
         receipts = [json.loads(r["payload"]) for r in rows]

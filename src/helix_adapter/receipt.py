@@ -103,7 +103,14 @@ def verify_receipt(receipt: dict, expected_hash: str | None = None) -> bool:
 
     # Exclude integrity fields (hash, chain_hash, merkle_root) from canonical content.
     # These are computed from the core receipt.
-    to_hash = {k: v for k, v in receipt.items() if k not in ("hash", "chain_hash", "merkle_root")}
+    # Integrity metadata records where a row sits in the ledger, not what it says:
+    # seq and leaf_type are assigned at seal time, so they cannot be part of the content
+    # hash without making every row unverifiable the moment the tree moves.
+    to_hash = {
+        k: v
+        for k, v in receipt.items()
+        if k not in ("hash", "chain_hash", "merkle_root", "seq", "leaf_type")
+    }
 
     version = receipt.get("canonical_version")  # version from original
     if version == "1.0":
@@ -231,6 +238,7 @@ def make_action_receipt(
     result_summary: str | None = None,
     context_hash: str | None = None,
     prev_chain_hash: str = "",
+    journal=None,
 ) -> dict:
     """Create a tamper-evident receipt for a tool *action* (RFC 0003 action gate).
 
@@ -246,6 +254,11 @@ def make_action_receipt(
 
     An intent with no matching outcome is therefore a readable forensic signature: the
     process died between authorisation and completion, and the ledger says so.
+
+    Pass ``journal=`` to seal into a session's shared ledger — one chain and one Merkle
+    tree covering this action and the inference receipts of the same session. Without a
+    journal the receipt is chained from ``prev_chain_hash`` and stands alone, which is the
+    standalone-adapter case.
 
     The tool's argument values are deliberately NOT stored — only a truncated hash of the
     context — because arguments can carry secrets and a receipt is a long-lived record.
@@ -277,6 +290,16 @@ def make_action_receipt(
     receipt_hash = hashlib.sha256(receipt_hash_bytes(receipt)).hexdigest()
     receipt["hash"] = receipt_hash
     receipt["chain_hash"] = hashlib.sha256((prev_chain_hash + receipt_hash).encode()).hexdigest()
+
+    if journal is not None:
+        from .journal import ACTION_INTENT, ACTION_OUTCOME
+
+        # One ledger per session: the journal assigns the sequence number, chains onto the
+        # shared head and describes the leaf by type, so this row and the session's
+        # inference receipts are covered by a single root.
+        leaf_type = ACTION_INTENT if phase == "intent" else ACTION_OUTCOME
+        return journal.seal(receipt, leaf_type)
+
     return receipt
 
 

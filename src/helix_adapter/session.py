@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
 from .drift import compute_drift
+from .journal import INFERENCE_RECEIPT, SessionJournal, leaf_hash
 from .markers import extract_claims, validate_response
 from .merkle import MerkleTree
 from .prompt import system_messages
@@ -139,6 +140,7 @@ class HelixSession:
         _context: Optional[list] = None,
         _turn: int = 0,
         _last_chain_hash: str = "",
+        journal: Optional[SessionJournal] = None,
     ):
         self.model_fn = model_fn
         self.model_name = model_name
@@ -148,8 +150,15 @@ class HelixSession:
         self.session_id = session_id or f"hsess-{uuid.uuid4().hex[:12]}"
         self._context: list[dict] = _context or []
         self._turn = _turn
-        self._last_chain_hash = _last_chain_hash
-        self._merkle: MerkleTree = MerkleTree()
+        # One ledger per session: chain head, Merkle tree and leaf sequence, shared with
+        # the adapter so inference receipts and action receipts are covered by one root.
+        self._journal = journal or SessionJournal(self.store, self.session_id)
+        if (
+            _last_chain_hash
+            and self._journal.seq == 0
+            and _last_chain_hash != self._journal.chain_hash
+        ):
+            self._journal._chain_hash = _last_chain_hash
 
         if cedar_policy and hasattr(cedar_policy, "is_fail_closed") and cedar_policy.is_fail_closed:
             warnings.warn(
@@ -196,7 +205,6 @@ class HelixSession:
             _turn=last["turn"] + 1,
             _last_chain_hash=last["chain_hash"],
         )
-        instance._merkle = MerkleTree.from_leaves([r["hash"] for r in receipts])
         return instance
 
     # ------------------------------------------------------------------ #
@@ -278,11 +286,12 @@ class HelixSession:
             chain_hash=chain_hash,
         )
 
-        merkle_root = self._merkle.append(receipt_hash)
-        receipt.merkle_root = merkle_root
-
-        self.store.save({**receipt.to_dict(), "merkle_root": merkle_root})
-        self._last_chain_hash = chain_hash
+        # Sealed through the session journal so this leaf and the session's action leaves
+        # share one root, one chain and one sequence.
+        row = self._journal.seal({**receipt.to_dict(), "hash": None}, INFERENCE_RECEIPT)
+        receipt.hash = row["hash"]
+        receipt.chain_hash = row["chain_hash"]
+        receipt.merkle_root = row["merkle_root"]
         self._turn += 1
 
         return receipt
@@ -308,21 +317,48 @@ class HelixSession:
 
     def running_drift(self) -> float:
         """Weighted running drift across all turns in this session."""
-        receipts = self.store.get_session(self.session_id)
+        receipts = [
+            r
+            for r in self.store.get_session(self.session_id)
+            if r.get("leaf_type", INFERENCE_RECEIPT) == INFERENCE_RECEIPT
+        ]
         if not receipts:
             return 0.0
         total_drift = sum(r.get("drift_score", 0.0) for r in receipts)
         return round(total_drift / len(receipts), 4)
 
     @property
+    def journal(self) -> SessionJournal:
+        """The session ledger, shared with any adapter bound to this session."""
+        return self._journal
+
+    @property
+    def _merkle(self) -> MerkleTree:
+        """Backwards-compatible view of the journal's tree."""
+        return self._journal._tree
+
+    @property
+    def _last_chain_hash(self) -> str:
+        return self._journal.chain_hash
+
+    @_last_chain_hash.setter
+    def _last_chain_hash(self, value: str) -> None:
+        self._journal._chain_hash = value
+
+    @property
     def merkle_root(self) -> str | None:
-        return self._merkle.root
+        return self._journal.merkle_root
 
     def merkle_proof(self, turn: int) -> dict:
-        return self._merkle.proof(turn)
+        """Inclusion proof for leaf ``turn`` — the leaf sequence, not the model's turn count.
+
+        With no actions in the session the two are the same number; once tool calls share
+        the ledger, leaf positions move on without the model taking a turn.
+        """
+        return self._journal.proof(turn)
 
     def merkle_all_roots(self) -> list[dict]:
-        return self._merkle.all_roots()
+        return self._journal.all_roots()
 
     # ------------------------------------------------------------------ #
     # Integrity check
@@ -372,8 +408,11 @@ class HelixSession:
             )
             ok = False
 
-        # Check 2: Merkle tree integrity — rebuild and compare root
-        leaf_hashes = [r["hash"] for r in receipts]
+        # Check 2: Merkle tree integrity — rebuild from typed leaves and compare root
+        ordered = sorted(
+            receipts, key=lambda r: (r.get("seq", 0), r.get("turn", 0), r.get("timestamp", ""))
+        )
+        leaf_hashes = [leaf_hash(r.get("leaf_type"), r["hash"]) for r in ordered]
         rebuilt = MerkleTree.from_leaves(leaf_hashes)
         if rebuilt.root != self._merkle.root:
             logger.warning(

@@ -118,7 +118,9 @@ def test_a_clean_ledger_is_healthy():
     assert report["healthy"] is True
     assert report["receipts"] == 2
     assert report["unresolved"] == []
-    assert report["sessions"] == [{"session_id": "s1", "receipts": 2, "chain_ok": True}]
+    assert report["sessions"] == [
+        {"session_id": "s1", "receipts": 2, "chain_ok": True, "merkle_ok": True}
+    ]
 
 
 def test_an_interrupted_action_is_surfaced():
