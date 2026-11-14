@@ -37,8 +37,12 @@ from __future__ import annotations
 import http.client
 import json
 import os
+import shutil
+import socket
+import sqlite3
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -64,6 +68,10 @@ HOP_BY_HOP = {
 #: Requests are relayed concurrently, but a session's journal is a single chain: seal one at a
 #: time within this process. Across processes the journal's own position race handling applies.
 _SEAL_LOCK = threading.Lock()
+
+#: Free space below this on the ledger's filesystem is reported as degraded before SQLite has
+#: to fail a write — the point is to see it coming, not to describe it afterwards.
+LOW_DISK_BYTES = 50 * 1024 * 1024
 
 
 def _user_message(payload: dict) -> str:
@@ -205,6 +213,7 @@ class _Proxy(BaseHTTPRequestHandler):
     def _seal(self, payload: dict, text: str, calls: list[dict]) -> str | None:
         """Seal one exchange. Returns an error string on failure, None on success."""
         config = self._config()
+        stats = config["stats"]
         model = payload.get("model") or config["model"]
         user_message = _user_message(payload)
         try:
@@ -214,15 +223,83 @@ class _Proxy(BaseHTTPRequestHandler):
                 receipt = session.record_exchange(
                     user_message, text, model=model, tool_calls=calls or None
                 )
-            return None if receipt else "no receipt produced"
         except Exception as exc:  # noqa: BLE001 - a seal failure must be reported, not raised
+            with _SEAL_LOCK:
+                stats["seals_failed"] += 1
+                stats["last_seal_ok"] = False
+                stats["last_error"] = f"{type(exc).__name__}: {exc}"
             sys.stderr.write(f"proxy: SEAL FAILED: {type(exc).__name__}: {exc}\n")
             return f"{type(exc).__name__}: {exc}"
+
+        # Counted inside the same lock that bounds the write, so /healthz cannot read a
+        # success count that has not actually been sealed yet.
+        with _SEAL_LOCK:
+            stats["seals_ok"] += 1
+            stats["last_seal_ok"] = bool(receipt)
+            stats["last_seal_ts"] = time.time()
+            stats["last_error"] = None
+        return None if receipt else "no receipt produced"
 
     # -- request handling ------------------------------------------------ #
 
     def do_GET(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler's naming
+        if str(self.path).startswith("/healthz"):
+            self._healthz()
+            return
         self._relay_simple("GET")
+
+    # -- health ---------------------------------------------------------- #
+
+    def _healthz(self) -> None:
+        """Report whether this proxy is *sealing*, not merely running.
+
+        A process that is up but cannot write is the failure worth catching: goose keeps
+        asking, the ledger stays empty, and the record ends without anything erroring. So the
+        probe takes a real write lock on the ledger (and rolls it back), checks the upstream is
+        reachable, and reports the last seal outcome and its age.
+
+        Local-only and unauthenticated by design: it is bound to 127.0.0.1, it exposes no
+        prompts or responses, and it must be answerable by a monitor that holds no key.
+        """
+        config = self._config()
+        stats = config["stats"]
+        now = time.time()
+
+        ledger_ok, ledger_detail = _ledger_writable(config["ledger"])
+        upstream_ok, upstream_detail = _upstream_reachable(config["upstream"])
+        free = shutil.disk_usage(os.path.dirname(config["ledger"]) or ".").free
+        last_ts = stats["last_seal_ts"]
+
+        degraded = []
+        if not ledger_ok:
+            degraded.append(f"ledger not writable: {ledger_detail}")
+        if free < LOW_DISK_BYTES:
+            degraded.append(f"low disk: {free // (1024 * 1024)} MiB free")
+        if not upstream_ok:
+            degraded.append(f"upstream unreachable: {upstream_detail}")
+        if stats["last_seal_ok"] is False:
+            degraded.append(f"last seal failed: {stats['last_error']}")
+
+        body = {
+            "status": "degraded" if degraded else "ok",
+            "session": config["session_id"],
+            "ledger": config["ledger"],
+            "ledger_writable": ledger_ok,
+            "ledger_free_mb": free // (1024 * 1024),
+            "upstream": config["upstream"],
+            "upstream_reachable": upstream_ok,
+            "seals_ok": stats["seals_ok"],
+            "seals_failed": stats["seals_failed"],
+            "last_seal_age_s": None if last_ts is None else round(now - last_ts, 1),
+            "last_error": stats["last_error"],
+            "uptime_s": round(now - stats["started"], 1),
+            "problems": degraded,
+        }
+        self._send(
+            200 if not degraded else 503,
+            json.dumps(body, indent=2, sort_keys=True).encode(),
+            "application/json",
+        )
 
     def do_POST(self) -> None:  # noqa: N802
         length = int(self.headers.get("Content-Length") or 0)
@@ -376,6 +453,41 @@ class _Proxy(BaseHTTPRequestHandler):
             pass
 
 
+def _ledger_writable(path: str) -> tuple[bool, str]:
+    """Prove the ledger can be written right now, then leave no trace.
+
+    ``BEGIN IMMEDIATE`` takes the write lock, which fails on a locked database, a full disk or
+    a corrupted file — the three ways this proxy goes quiet while staying up. Rolling back
+    means the probe costs no rows, so health checks do not fabricate evidence.
+    """
+    try:
+        connection = sqlite3.connect(path, timeout=2.0)
+        try:
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute("ROLLBACK")
+        finally:
+            connection.close()
+        return True, "ok"
+    except Exception as exc:  # noqa: BLE001 - any failure here is the answer
+        return False, f"{type(exc).__name__}: {exc}"
+
+
+def _upstream_reachable(upstream: str) -> tuple[bool, str]:
+    """TCP reachability of the provider, without spending a token to find out.
+
+    Deliberately not a completion: a monitor that bills a model call every few minutes is a
+    monitor that gets turned off.
+    """
+    parts = urlsplit(upstream)
+    try:
+        with socket.create_connection(
+            (parts.hostname or "127.0.0.1", parts.port or 80), timeout=2.0
+        ):
+            return True, "ok"
+    except OSError as exc:
+        return False, f"{type(exc).__name__}: {exc}"
+
+
 def build_server(
     upstream: str,
     ledger: str,
@@ -395,6 +507,15 @@ def build_server(
         "session_id": session_id,
         "model": model,
         "timeout": timeout,
+        "ledger": str(ledger),
+        "stats": {
+            "started": time.time(),
+            "seals_ok": 0,
+            "seals_failed": 0,
+            "last_seal_ts": None,
+            "last_seal_ok": None,
+            "last_error": None,
+        },
     }
     return server
 
