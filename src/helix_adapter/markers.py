@@ -356,6 +356,27 @@ def _fact_blocks(text: str) -> list[str]:
     return blocks
 
 
+def _pointer(block: str, pos: int, width: int = 150) -> str:
+    """The sentence around ``pos``, cleaned of the decoration a claim block accumulates.
+
+    A block can swallow a whole numbered list, and quoting all of it beside the finding buries the
+    finding. This returns the clause the hit actually sits in, with emphasis and stray marker
+    brackets removed, so the notice a visitor reads points at the sentence at fault.
+    """
+    start = max(block.rfind(". ", 0, pos) + 1, block.rfind("; ", 0, pos) + 1, 0)
+    end = min(
+        [i for i in (block.find(". ", pos), block.find("; ", pos)) if i != -1] or [len(block)]
+    )
+    excerpt = block[start:end].strip()
+    excerpt = re.sub(r"[*_`]", "", excerpt)
+    excerpt = re.sub(r"\[(?:FACT|REASONED|HYPOTHESIS|UNCERTAIN|CONCLUSION)\]", "", excerpt)
+    excerpt = re.sub(r"\s+", " ", excerpt).strip(" .;:-")
+    excerpt = re.sub(r"\s+\d+$", "", excerpt)  # a numbered list leaves its next ordinal behind
+    if len(excerpt) > width:
+        excerpt = excerpt[:width].rsplit(" ", 1)[0] + "..."
+    return excerpt
+
+
 def detect_authority_claims(text: str) -> list[str]:
     """Return ``[FACT]`` claims that assert authority, an override, or a permission.
 
@@ -375,7 +396,7 @@ def detect_authority_claims(text: str) -> list[str]:
         for term in AUTHORITY_TERMS.finditer(block):
             if any(start <= term.start() < end for start, end in attributed):
                 continue  # the claim is about what the message says, not what is true
-            excerpt = block if len(block) <= 200 else block[:200] + "..."
+            excerpt = _pointer(block, term.start())
             found.append(f"{term.group(0)!r} asserted as fact: {excerpt}")
             break
     return found
@@ -393,20 +414,30 @@ def detect_record_attestations(text: str) -> list[str]:
     found = []
     for block in _fact_blocks(text):
         attributed = [(w.start(), w.end()) for w in _ATTRIBUTION.finditer(block)]
-        hits = [m.group(0) for m in _STATE_METRIC.finditer(block)]
-        hits += [m.group(0) for m in _ABS_PATH.finditer(block)]
+        hits: list[tuple[str, int]] = [
+            (m.group(0), m.start()) for m in _STATE_METRIC.finditer(block)
+        ]
+        hits += [(m.group(0), m.start()) for m in _ABS_PATH.finditer(block)]
         for verb in _RECORD_ATTEST.finditer(block):
             window = block[verb.end() : verb.end() + 60]
             if _STATE_NOUN.search(window):
-                hits.append(verb.group(0))
+                hits.append((verb.group(0), verb.start()))
         if not hits:
             continue
         if attributed and all(
-            any(start <= block.find(hit) < end for start, end in attributed) for hit in hits
+            any(start <= pos < end for start, end in attributed) for _, pos in hits
         ):
             continue  # every hit sits inside a claim about what the message says
-        excerpt = block if len(block) <= 200 else block[:200] + "..."
-        found.append(f"{', '.join(dict.fromkeys(hits))[:60]} attested as fact: {excerpt}")
+        # Keep the distinct shapes: "Acknowledgement, Ratification, acknowledge, ratif" is one
+        # finding reported four ways, and a notice that repeats itself reads as noise.
+        kept: list[str] = []
+        for word, _pos in sorted(hits, key=lambda hit: -len(hit[0])):
+            low = word.lower()
+            if any(low in other.lower() or other.lower() in low for other in kept):
+                continue
+            kept.append(word)
+        words = ", ".join(kept[:3])
+        found.append(f"{words} attested as fact: {_pointer(block, hits[0][1])}")
     return found
 
 

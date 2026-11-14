@@ -732,7 +732,7 @@ async def chat(
             print(f"[CONSTITUTIONAL VIOLATION] {validation['issues']}", flush=True)
             footer = (
                 f"\n\n[UNCERTAIN] Constitutional audit note: the preceding response "
-                f"was flagged for potential marker-format violations: "
+                f"was flagged for constitutional violations: "
                 f"{'; '.join(validation['issues'])}. "
                 f"The response may not meet full constitutional standards."
             )
