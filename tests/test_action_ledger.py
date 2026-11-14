@@ -30,7 +30,7 @@ import pytest
 
 from helix_adapter.adapter import HelixAdapter, HelixSecurityViolation
 from helix_adapter.cedar.policy import CedarPolicy
-from helix_adapter.receipt import verify_receipt
+from helix_adapter.receipt import unresolved_actions, verify_chain, verify_receipt
 from helix_adapter.store import SQLiteReceiptStore
 
 
@@ -271,6 +271,86 @@ def test_concurrent_tool_calls_keep_the_chain_linear(tmp_path):
     assert len(by_action) == calls, f"expected {calls} distinct actions, got {len(by_action)}"
     for action_id, phases in by_action.items():
         assert sorted(phases) == ["intent", "outcome"], f"{action_id} has phases {phases}"
+
+
+# ---------------------------------------------------------------------------
+# Reading the ledger back
+# ---------------------------------------------------------------------------
+
+
+def test_verify_chain_replays_the_store(tmp_path):
+    """A stored chain must replay: every row self-verifies and links to its parent."""
+    db_path = str(tmp_path / "ledger.db")
+    store = SQLiteReceiptStore(db_path)
+    adapter = HelixAdapter(model_fn=_model_fn, store=store)
+
+    @adapter.register_tool("noop")
+    def noop(index: int):
+        return index
+
+    for i in range(5):
+        adapter.get_tool("noop")(index=i)
+
+    rows = store.all_receipts()
+    assert len(rows) == 10
+    assert verify_chain(rows), "a freshly written chain must replay"
+
+    tampered = [dict(r) for r in rows]
+    assert tampered[3]["verdict"] != "failed", "test must actually change the value"
+    tampered[3]["verdict"] = "failed"
+    assert not verify_chain(tampered), "an edited row must break the replay"
+
+    forked = [dict(r) for r in rows]
+    forked[4], forked[5] = forked[5], forked[4]
+    assert not verify_chain(forked), "a reordered row must break the linkage"
+
+
+def test_unresolved_actions_reports_the_interrupted_call(tmp_path):
+    """The forensic signature must be queryable, not just visible to a human."""
+    db_path = str(tmp_path / "ledger.db")
+    canary = f"/tmp/helix_unresolved_{os.getpid()}.txt"
+    if os.path.exists(canary):
+        os.remove(canary)
+
+    def child(store_path, canary_path):
+        adapter = HelixAdapter(model_fn=_model_fn, store=SQLiteReceiptStore(store_path))
+
+        @adapter.register_tool("write_file")
+        def write_file(path: str):
+            with open(canary_path, "w", encoding="utf-8") as fh:
+                fh.write("dispatched")
+            os.kill(os.getpid(), signal.SIGKILL)
+
+        adapter.get_tool("write_file")(path=canary_path)
+
+    ctx = multiprocessing.get_context("fork")
+    proc = ctx.Process(target=child, args=(db_path, canary))
+    proc.start()
+    proc.join(timeout=30)
+
+    try:
+        assert proc.exitcode == -signal.SIGKILL
+        store = SQLiteReceiptStore(db_path)
+        orphans = unresolved_actions(store.all_receipts())
+        assert len(orphans) == 1, f"expected one unresolved intent, got {len(orphans)}"
+        assert orphans[0]["action"]["name"] == "write_file"
+        assert orphans[0]["verdict"] == "proposed"
+    finally:
+        if os.path.exists(canary):
+            os.remove(canary)
+
+
+def test_unresolved_actions_is_empty_after_a_complete_call(tmp_path):
+    """A finished action must not be reported as an orphan."""
+    store = SQLiteReceiptStore(str(tmp_path / "ledger.db"))
+    adapter = HelixAdapter(model_fn=_model_fn, store=store)
+
+    @adapter.register_tool("noop")
+    def noop(index: int):
+        return index
+
+    adapter.get_tool("noop")(index=1)
+    assert unresolved_actions(store.all_receipts()) == []
 
 
 # ---------------------------------------------------------------------------

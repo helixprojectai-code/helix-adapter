@@ -64,6 +64,10 @@ class InMemoryReceiptStore(ReceiptStore):
         # Since this save was verified, mark the session as verified for this process
         self._verified.add(sid)
 
+    def all_receipts(self) -> List[dict]:
+        """Every receipt in the store, oldest first — for replay and health checks."""
+        return [r for receipts in self._data.values() for r in receipts]
+
     def get_session(self, session_id: str) -> List[dict]:
         if session_id not in self._verified:
             receipts = self._data.get(session_id, [])
@@ -145,6 +149,19 @@ class SQLiteReceiptStore(ReceiptStore):
         sid = receipt["session_id"]
         if sid in self._verified:
             self._cache.setdefault(sid, []).append(receipt)
+
+    def all_receipts(self) -> List[dict]:
+        """Every receipt in the store, oldest first — for replay and health checks.
+
+        Ordered by timestamp then turn: action receipts carry their own microsecond
+        timestamp, so this stays insertion-accurate across sessions without relying on
+        any single session's turn counter.
+        """
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT payload FROM receipts ORDER BY timestamp ASC, turn ASC, rowid ASC"
+            ).fetchall()
+        return [json.loads(r["payload"]) for r in rows]
 
     def get_session(self, session_id: str) -> List[dict]:
         if session_id in self._verified:

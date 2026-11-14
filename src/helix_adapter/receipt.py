@@ -116,6 +116,50 @@ def verify_receipt(receipt: dict, expected_hash: str | None = None) -> bool:
     return computed == expected_hash
 
 
+def verify_chain(receipts: list[dict], start_chain_hash: str = "") -> bool:
+    """Replay a chain in order: every row must self-verify and link to its parent.
+
+    Every receipt verifies against its own hash even when the chain has forked — two rows
+    can claim the same position, or a row can sit at a turn that does not follow its
+    predecessor, and per-row verification notices none of it. This walks the order it is
+    given and rebuilds the links, so it fails on exactly the damage that per-row checks
+    miss.
+
+    Receipts must be passed oldest first (turn order within a session, or insertion order
+    across one). ``start_chain_hash`` is the parent of the first row: empty for the first
+    receipt in a chain, or the last known hash when replaying a suffix.
+    """
+    previous = start_chain_hash
+    for receipt in receipts:
+        if not verify_receipt(receipt):
+            return False
+        chain_hash = receipt.get("chain_hash")
+        if not chain_hash:
+            return False
+        expected = hashlib.sha256((previous + receipt["hash"]).encode()).hexdigest()
+        if chain_hash != expected:
+            return False
+        previous = chain_hash
+    return True
+
+
+def unresolved_actions(receipts: list[dict]) -> list[dict]:
+    """Intent rows whose action never reported an outcome.
+
+    This is the reading of the crash signature: the process sealed "I am about to do this"
+    and then stopped existing before it could say what happened. Pairing is by
+    ``action_id``, not adjacency, because concurrent calls interleave their rows.
+
+    A non-empty result is not automatically an incident — a tool that raised is sealed as
+    ``failed``, a refused one as ``denied`` — so these are specifically the attempts whose
+    fate is unknown.
+    """
+    answered = {r.get("action_id") for r in receipts if r.get("phase") == "outcome"}
+    return [
+        r for r in receipts if r.get("phase") == "intent" and r.get("action_id") not in answered
+    ]
+
+
 def make_receipt(
     user_message: str,
     assistant_response: str,
