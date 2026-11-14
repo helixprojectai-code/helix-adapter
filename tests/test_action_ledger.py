@@ -19,6 +19,7 @@ connection's own `PRAGMA synchronous`, and would need a real power cut (VM reset
 block-layer fault injection) to be tested end to end.
 """
 
+import hashlib
 import json
 import multiprocessing
 import os
@@ -207,6 +208,69 @@ def test_ungoverned_tool_call_is_still_sealed(tmp_path):
     assert rows[0]["policy_hash"] is None, "no gate was configured; the receipt must not pretend"
     for row in rows:
         assert verify_receipt(row)
+
+
+# ---------------------------------------------------------------------------
+# Concurrent tool calls
+# ---------------------------------------------------------------------------
+
+
+def test_concurrent_tool_calls_keep_the_chain_linear(tmp_path):
+    """Parallel tool calls must not fork the ledger.
+
+    The adapter seals from whatever thread calls the tool. Reading the turn counter,
+    building the receipt, writing it, and advancing the chain is a critical section; if
+    two threads enter it at once they both read the same turn and the same parent hash,
+    and the chain forks into two rows claiming the same position. Every row still verifies
+    against its own hash — the damage is only visible when you try to replay the chain.
+
+    Tool bodies stay parallel: the lock covers the ledger, never the call.
+    """
+    import threading
+
+    db_path = str(tmp_path / "ledger.db")
+    adapter = HelixAdapter(model_fn=_model_fn, store=SQLiteReceiptStore(db_path))
+
+    @adapter.register_tool("noop")
+    def noop(index: int):
+        return index
+
+    calls = 200
+    workers = 8
+
+    def hammer(count):
+        for i in range(count):
+            adapter.get_tool("noop")(index=i)
+
+    threads = [threading.Thread(target=hammer, args=(calls // workers,)) for _ in range(workers)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    rows = sorted(_rows(db_path), key=lambda r: r["turn"])
+    assert len(rows) == calls * 2, f"expected {calls * 2} rows, got {len(rows)}"
+
+    turns = [r["turn"] for r in rows]
+    assert len(set(turns)) == len(
+        turns
+    ), f"{len(turns) - len(set(turns))} duplicate turn numbers: the chain forked"
+
+    # Replay: each row must hash from its predecessor's chain_hash.
+    previous = ""
+    for row in rows:
+        expected = hashlib.sha256((previous + row["hash"]).encode()).hexdigest()
+        assert row["chain_hash"] == expected, f"row at turn {row['turn']} does not link"
+        previous = row["chain_hash"]
+
+    # And pairing must survive interleaving: every attempt has exactly one intent and
+    # one outcome, matched by action_id rather than by adjacency.
+    by_action: dict[str, list[str]] = {}
+    for row in rows:
+        by_action.setdefault(row["action_id"], []).append(row["phase"])
+    assert len(by_action) == calls, f"expected {calls} distinct actions, got {len(by_action)}"
+    for action_id, phases in by_action.items():
+        assert sorted(phases) == ["intent", "outcome"], f"{action_id} has phases {phases}"
 
 
 # ---------------------------------------------------------------------------

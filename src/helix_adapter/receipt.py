@@ -181,6 +181,7 @@ def make_action_receipt(
     phase: str,
     verdict: str,
     action: dict,
+    action_id: str,
     policy_hash: str | None = None,
     reason: str | None = None,
     result_summary: str | None = None,
@@ -194,6 +195,10 @@ def make_action_receipt(
     * ``intent`` — sealed before the wire moves. ``verdict`` is ``proposed``; the gate has
       not necessarily decided yet, its only job is that the attempt exists on disk first.
     * ``outcome`` — sealed after. ``verdict`` is ``executed``, ``failed``, or ``denied``.
+
+    ``action_id`` is shared by the two rows of one attempt, so they can be paired without
+    relying on them being adjacent: concurrent tool calls interleave, and a reader must
+    still be able to say which outcome belongs to which intent.
 
     An intent with no matching outcome is therefore a readable forensic signature: the
     process died between authorisation and completion, and the ledger says so.
@@ -215,6 +220,7 @@ def make_action_receipt(
         "timestamp": timestamp,
         "model": model,
         "kind": "action",
+        "action_id": action_id,
         "phase": phase,
         "verdict": verdict,
         "action": action,

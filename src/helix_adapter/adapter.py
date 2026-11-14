@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 import uuid
 import warnings
 from dataclasses import dataclass
@@ -114,6 +115,11 @@ class HelixAdapter:
         self._action_turn = 0
         self._action_chain_hash = ""
         self._action_receipts: list[dict] = []
+        # Sealing is a critical section: read the turn, build the receipt, write it,
+        # advance the chain. Two threads inside it at once read the same parent hash and
+        # fork the chain. Only the ledger is serialised — tool bodies still run in
+        # parallel, because this lock is never held across a call.
+        self._seal_lock = threading.Lock()
 
         # Cedar integration (optional)
         self.cedar_policy = cedar_policy
@@ -158,6 +164,7 @@ class HelixAdapter:
         phase: str,
         verdict: str,
         action: dict,
+        action_id: str,
         tool_call: dict,
         decision: Any = None,
         reason: str | None = None,
@@ -180,23 +187,25 @@ class HelixAdapter:
             context_json = json.dumps(context, sort_keys=True, default=str)
             context_hash = hashlib.sha256(context_json.encode()).hexdigest()[:16]
 
-        receipt = make_action_receipt(
-            session_id=self.session_id,
-            turn=self._action_turn,
-            model=self.model_name,
-            phase=phase,
-            verdict=verdict,
-            action=action,
-            policy_hash=policy_hash or getattr(decision, "policy_hash", None),
-            reason=reason,
-            result_summary=(str(result)[:300] if result is not None else None),
-            context_hash=context_hash,
-            prev_chain_hash=self._action_chain_hash,
-        )
-        self.store.save(receipt)
-        self._action_chain_hash = receipt["chain_hash"]
-        self._action_turn += 1
-        self._action_receipts.append(receipt)
+        with self._seal_lock:
+            receipt = make_action_receipt(
+                session_id=self.session_id,
+                turn=self._action_turn,
+                model=self.model_name,
+                phase=phase,
+                verdict=verdict,
+                action=action,
+                action_id=action_id,
+                policy_hash=policy_hash or getattr(decision, "policy_hash", None),
+                reason=reason,
+                result_summary=(str(result)[:300] if result is not None else None),
+                context_hash=context_hash,
+                prev_chain_hash=self._action_chain_hash,
+            )
+            self.store.save(receipt)
+            self._action_chain_hash = receipt["chain_hash"]
+            self._action_turn += 1
+            self._action_receipts.append(receipt)
         return receipt
 
     @property
@@ -286,6 +295,8 @@ class HelixAdapter:
                         "resource": tool_call["resource"],
                     }
 
+                    action_id = uuid.uuid4().hex[:16]
+
                     # Seal the intent BEFORE the gate is consulted and BEFORE the wire
                     # moves. The policy hash is static, so the record can already name
                     # the policy this was proposed under — non-repudiation survives even
@@ -294,6 +305,7 @@ class HelixAdapter:
                         phase="intent",
                         verdict="proposed",
                         action=action,
+                        action_id=action_id,
                         tool_call=tool_call,
                         policy_hash=getattr(self.cedar_policy, "policy_hash", None),
                     )
@@ -305,6 +317,7 @@ class HelixAdapter:
                             phase="outcome",
                             verdict="denied",
                             action=action,
+                            action_id=action_id,
                             tool_call=tool_call,
                             decision=decision,
                             reason=reason,
@@ -326,6 +339,7 @@ class HelixAdapter:
                             phase="outcome",
                             verdict="failed",
                             action=action,
+                            action_id=action_id,
                             tool_call=tool_call,
                             decision=decision,
                             reason=f"{type(exc).__name__}: {exc}",
@@ -336,6 +350,7 @@ class HelixAdapter:
                         phase="outcome",
                         verdict="executed",
                         action=action,
+                        action_id=action_id,
                         tool_call=tool_call,
                         decision=decision,
                         result=result,
@@ -375,10 +390,13 @@ class HelixAdapter:
                         "resource": tool_call["resource"],
                     }
 
+                    action_id = uuid.uuid4().hex[:16]
+
                     self._seal_action(
                         phase="intent",
                         verdict="proposed",
                         action=action,
+                        action_id=action_id,
                         tool_call=tool_call,
                     )
                     try:
@@ -388,6 +406,7 @@ class HelixAdapter:
                             phase="outcome",
                             verdict="failed",
                             action=action,
+                            action_id=action_id,
                             tool_call=tool_call,
                             reason=f"{type(exc).__name__}: {exc}",
                         )
@@ -396,6 +415,7 @@ class HelixAdapter:
                         phase="outcome",
                         verdict="executed",
                         action=action,
+                        action_id=action_id,
                         tool_call=tool_call,
                         result=result,
                     )

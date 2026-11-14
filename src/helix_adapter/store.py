@@ -93,9 +93,13 @@ class SQLiteReceiptStore(ReceiptStore):
         self._cache: dict[str, list[dict]] = {}  # verified in-memory copy after first load+verify
 
     def _conn(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self._path)
+        # timeout= is the busy timeout: with WAL, concurrent writers from separate
+        # threads/processes would otherwise raise "database is locked" immediately
+        # instead of waiting for the write lock to clear.
+        conn = sqlite3.connect(self._path, timeout=5.0)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA busy_timeout=5000")
         return conn
 
     def _init_db(self) -> None:
