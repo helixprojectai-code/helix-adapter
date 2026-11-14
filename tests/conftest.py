@@ -63,3 +63,29 @@ sys.modules.setdefault("qdrant_client.models", _qdrant_models)
 _st = types.ModuleType("sentence_transformers")
 _st.SentenceTransformer = object
 sys.modules.setdefault("sentence_transformers", _st)
+
+
+# --- the action plane's sandbox ---------------------------------------------------
+@pytest.fixture
+def plane_sandbox():
+    """A sandbox outside the Hermes home, because the armed policy refuses writes under it.
+
+    pytest's `tmp_path` lives under `~/.hermes` on this host, and the policy forbids writes there —
+    correctly: that tree holds the agent's own configuration, skills and cron entries, and a plane
+    that can rewrite its own governance is not governed by it.
+
+    Lives here rather than in one test file so every file that drives the plane gets the same
+    sandbox rule, in any collection order.
+    """
+    import shutil
+    from pathlib import Path
+
+    # dir="/tmp" explicitly: TMPDIR points into ~/.hermes here, and the whole point is to be
+    # outside the tree the policy protects.
+    root = Path(tempfile.mkdtemp(prefix="helix-plane-", dir="/tmp"))
+    sandbox = root / ".helix" / "sandbox"
+    sandbox.mkdir(parents=True)
+    try:
+        yield sandbox
+    finally:
+        shutil.rmtree(root, ignore_errors=True)

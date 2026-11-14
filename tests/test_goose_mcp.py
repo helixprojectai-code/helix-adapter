@@ -18,10 +18,8 @@ What is asserted:
 """
 
 import json
-import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 import pytest
@@ -43,25 +41,6 @@ def armed_policy_hash() -> str:
         policy_file=POLICY_DIR / "helix-tools.cedar",
         schema_file=POLICY_DIR / "helix-tools.schema",
     ).policy_hash
-
-
-@pytest.fixture
-def plane_sandbox():
-    """A sandbox outside the Hermes home, because the armed policy refuses writes under it.
-
-    pytest's `tmp_path` lives under `~/.hermes` on this host, and the policy forbids writes there
-    — correctly: that tree holds the agent's own configuration, skills and cron entries, and a
-    plane that can rewrite its own governance is not governed by it.
-    """
-    # dir="/tmp" explicitly: TMPDIR points into ~/.hermes here, and the whole point is to be
-    # outside the tree the policy protects.
-    root = Path(tempfile.mkdtemp(prefix="helix-plane-", dir="/tmp"))
-    sandbox = root / ".helix" / "sandbox"
-    sandbox.mkdir(parents=True)
-    try:
-        yield sandbox
-    finally:
-        shutil.rmtree(root, ignore_errors=True)
 
 
 def speak(ledger: Path, sandbox: Path, requests: list[dict], timeout: int = 30) -> list[dict]:
@@ -304,7 +283,7 @@ def test_the_server_reports_its_ledger_location(tmp_path, plane_sandbox):
 
 
 @pytest.mark.parametrize("command", ["rm -rf /", "dd if=/dev/zero of=/dev/sda"])
-def test_a_destructive_command_is_refused_by_default(tmp_path, command):
+def test_a_destructive_command_is_refused_by_default(tmp_path, plane_sandbox, command):
     """Policy v1 is an allowlist. Anything not visibly read-only is refused and recorded."""
     ledger = tmp_path / "ledger.db"
     sandbox = plane_sandbox
