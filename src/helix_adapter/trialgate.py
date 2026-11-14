@@ -156,6 +156,75 @@ def check(visitor_id: str | None) -> dict:
     }
 
 
+def begin(visitor_id: str | None) -> dict:
+    """Reserve one question against both ceilings, atomically, before the model is called.
+
+    ``check`` reads and ``record`` writes, so between them — and the window is the whole model call
+    — a burst of requests all fit under the same cap. This takes the decision up front in one
+    statement per ceiling, and hands it back if either cap refuses or the call fails.
+    """
+    cfg = config()
+    if not cfg["enabled"] or visitor_id is None:
+        return {
+            "allowed": True,
+            "reason": "",
+            "enabled": False,
+            "visitor_remaining": None,
+            "global_remaining": None,
+            "visitor_cap": cfg["visitor"],
+            "global_cap": cfg["global"],
+        }
+
+    visitor_used = meter.reserve(visitor_id, period=VISITOR_PERIOD) if cfg["visitor"] else None
+    global_used = meter.reserve(GLOBAL_TENANT, period=GLOBAL_PERIOD) if cfg["global"] else None
+
+    reasons = []
+    if cfg["visitor"] and visitor_used > cfg["visitor"]:
+        reasons.append("visitor")
+    if cfg["global"] and global_used > cfg["global"]:
+        reasons.append("global")
+
+    if reasons:
+        abandon(visitor_id)
+        return {
+            "allowed": False,
+            "reason": ",".join(reasons),
+            "enabled": True,
+            "visitor_remaining": 0 if cfg["visitor"] else None,
+            "global_remaining": 0 if cfg["global"] else None,
+            "visitor_cap": cfg["visitor"],
+            "global_cap": cfg["global"],
+        }
+
+    return {
+        "allowed": True,
+        "reason": "",
+        "enabled": True,
+        "visitor_remaining": max(cfg["visitor"] - visitor_used, 0) if cfg["visitor"] else None,
+        "global_remaining": max(cfg["global"] - global_used, 0) if cfg["global"] else None,
+        "visitor_cap": cfg["visitor"],
+        "global_cap": cfg["global"],
+    }
+
+
+def settle(visitor_id: str | None, tokens: dict | None = None) -> None:
+    """Record what a completed call spent. The question itself was counted by :func:`begin`."""
+    cfg = config()
+    if not cfg["enabled"] or visitor_id is None:
+        return
+    meter.settle(visitor_id, usage=tokens, period=VISITOR_PERIOD)
+    meter.settle(GLOBAL_TENANT, usage=tokens, period=GLOBAL_PERIOD)
+
+
+def abandon(visitor_id: str | None) -> None:
+    """Hand back a reservation whose work did not happen (refused, or the model call failed)."""
+    cfg = config()
+    if not cfg["enabled"] or visitor_id is None:
+        return
+    meter.refund(visitor_id, period=VISITOR_PERIOD)
+    meter.refund(GLOBAL_TENANT, period=GLOBAL_PERIOD)
+
+
 def record(visitor_id: str | None, tokens: dict | None = None) -> None:
     """Count one answered question against both ceilings.
 

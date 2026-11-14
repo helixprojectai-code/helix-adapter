@@ -78,13 +78,23 @@ def _deployment_profile() -> dict | None:
     if explicit:
         path = Path(explicit) / "models.json"
     else:
-        path = Path(__file__).resolve().parent.parent / "foundry" / "deployments" / name / "models.json"
+        path = (
+            Path(__file__).resolve().parent.parent
+            / "foundry"
+            / "deployments"
+            / name
+            / "models.json"
+        )
     if not path.exists():
-        raise RuntimeError(f"HELIX_DEPLOYMENT={name or explicit!r} names no profile: {path} is missing")
+        raise RuntimeError(
+            f"HELIX_DEPLOYMENT={name or explicit!r} names no profile: {path} is missing"
+        )
 
     cfg = json.loads(path.read_text())
     pool = cfg.get("pool_map") or {}
-    model_id = pool.get("high_capability") or next(iter(pool.values()), None) or next(iter(cfg["models"]))
+    model_id = (
+        pool.get("high_capability") or next(iter(pool.values()), None) or next(iter(cfg["models"]))
+    )
     spec = cfg["models"][model_id]
     return {
         "model_id": model_id,
@@ -387,9 +397,7 @@ def _recent_drift(limit: int | None = None) -> tuple[float, int]:
     limit = _COVERAGE_WINDOW if limit is None else limit
     rows = _load_receipts(limit)
     scores = [
-        float(r["drift_score"])
-        for r in rows
-        if isinstance(r.get("drift_score"), (int, float))
+        float(r["drift_score"]) for r in rows if isinstance(r.get("drift_score"), (int, float))
     ]
     if not scores:
         return adapter.running_drift(), 0
@@ -407,7 +415,9 @@ def require_operator_key(x_api_key: str = Depends(_api_key_header)) -> None:
     failure mode of forgetting to set it is a public dump of everything anyone typed.
     """
     if not _OPERATOR_KEY:
-        raise HTTPException(status_code=403, detail="Receipt export is not public on this deployment")
+        raise HTTPException(
+            status_code=403, detail="Receipt export is not public on this deployment"
+        )
     if not x_api_key or not hmac.compare_digest(x_api_key, _OPERATOR_KEY):
         raise HTTPException(status_code=401, detail="Valid X-API-Key required")
 
@@ -702,7 +712,7 @@ async def chat(
 
     # Trial ceilings are checked before the model is called, so a refused question costs nothing.
     visitor_id, needs_cookie = trialgate.visitor_from(request)
-    verdict = trialgate.check(visitor_id)
+    verdict = trialgate.begin(visitor_id)
     if needs_cookie and visitor_id:
         _trial_set_cookie(response, request, visitor_id)
     if not verdict["allowed"]:
@@ -711,6 +721,8 @@ async def chat(
     try:
         result = adapter.chat(req.message)
     except Exception as e:
+        # The reservation is handed back: a failed call is not a spent question.
+        trialgate.abandon(visitor_id)
         raise HTTPException(502, f"Model call failed: {e}")
 
     # Constitutional compliance validation (lenient mode: inject footer on violation)
@@ -746,8 +758,8 @@ async def chat(
         raise HTTPException(422, f"Constitutional validation failed: {e}")
 
     _save_receipt(result.receipt)
-    # Counted after the answer exists: a failed model call must not be billed to the visitor.
-    trialgate.record(visitor_id)
+    # The question was counted when it was reserved; this adds what it spent.
+    trialgate.settle(visitor_id)
     after = trialgate.check(visitor_id)
     return {
         "response": result.response,
@@ -835,7 +847,9 @@ async def serve_page(request: Request, response: Response):
     # The compute line names the lane that actually answers. It used to be a hardcoded
     # "deepseek-chat" in the template, which stayed on the page long after the deployment
     # moved to the local ollama lane — the page described compute that never ran.
-    html = html.replace("{{MODEL_LABEL}}", _esc(getattr(adapter, "model_name", "") or "unnamed lane"))
+    html = html.replace(
+        "{{MODEL_LABEL}}", _esc(getattr(adapter, "model_name", "") or "unnamed lane")
+    )
     html = html.replace("{{CONSTITUTIONAL_PROMPT}}", _esc(CONSTITUTIONAL_PROMPT))
 
     # Trial notice and the visitor's cookie, issued on the page load rather than on the first

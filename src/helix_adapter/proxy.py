@@ -53,6 +53,11 @@ from .journal import INFERENCE_REFUSAL
 from .session import HelixSession
 from .store import SQLiteReceiptStore
 
+#: A body that can grow until the machine notices is not a body, it is the attack. Both directions
+#: get a ceiling, and going over is a refusal rather than a bigger buffer.
+MAX_REQUEST_BYTES = int(os.environ.get("HELIX_MAX_REQUEST_BYTES", 8 * 1024 * 1024))
+MAX_RESPONSE_BYTES = int(os.environ.get("HELIX_MAX_RESPONSE_BYTES", 32 * 1024 * 1024))
+
 #: Hop-by-hop headers must not be forwarded; the rest of the client's headers travel as-is so
 #: provider authentication keeps working (the proxy never needs to know the key).
 HOP_BY_HOP = {
@@ -284,10 +289,21 @@ class _Proxy(BaseHTTPRequestHandler):
         sys.stderr.write(f"proxy: refused exchange: {reason}\n")
         return True
 
-    def _refuse_unparseable(self, payload: dict, reason: str, stream: bool) -> None:
-        """Deliver a named failure the client cannot mistake for a completed reply."""
+    def _refuse_unparseable(
+        self,
+        payload: dict,
+        reason: str,
+        stream: bool,
+        error_type: str = "helix_unparseable_exchange",
+    ) -> None:
+        """Deliver a named failure the client cannot mistake for a completed reply.
+
+        The name matters downstream: "we could not read this" and "this was too large to accept"
+        are different refusals, and an operator reading a ledger should not have to infer which one
+        happened from the prose.
+        """
         self._seal_refusal(payload, reason)
-        error = {"error": {"message": f"helix: {reason}", "type": "helix_unparseable_exchange"}}
+        error = {"error": {"message": f"helix: {reason}", "type": error_type}}
         if stream:
             self._write_chunk(b"data: " + json.dumps(error).encode() + b"\n\n")
             self._finish_chunked()
@@ -357,6 +373,18 @@ class _Proxy(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         length = int(self.headers.get("Content-Length") or 0)
+        if length < 0 or length > MAX_REQUEST_BYTES:
+            # Not read, not buffered: the refusal is the point.
+            reason = f"request body of {length} bytes exceeds {MAX_REQUEST_BYTES}"
+            self._seal_refusal({}, reason)
+            self._send(
+                413,
+                json.dumps(
+                    {"error": {"message": f"helix: {reason}", "type": "helix_request_too_large"}}
+                ).encode(),
+                "application/json",
+            )
+            return
         raw = self.rfile.read(length) if length else b""
         try:
             payload = json.loads(raw) if raw else {}
@@ -389,6 +417,25 @@ class _Proxy(BaseHTTPRequestHandler):
             self._relay_completion(response, payload, content_type)
         connection.close()
 
+    def _read_capped(self, response) -> bytes | None:
+        """Read the body up to the ceiling; ``None`` means it went over and was refused.
+
+        ``response.read()`` grows a buffer to fit whatever arrives, which is how an upstream
+        exhausts our memory. Reading in bounded pieces and stopping at the ceiling keeps the peak
+        allocation ours to choose.
+        """
+        chunks: list[bytes] = []
+        total = 0
+        while True:
+            chunk = response.read(65536)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > MAX_RESPONSE_BYTES:
+                return None
+            chunks.append(chunk)
+        return b"".join(chunks)
+
     def _relay_simple(self, method: str, body: bytes | None = None) -> None:
         connection, prefix = self._upstream()
         try:
@@ -396,7 +443,22 @@ class _Proxy(BaseHTTPRequestHandler):
                 method, prefix + self.path, body=body, headers=self._forward_headers()
             )
             response = connection.getresponse()
-            data = response.read()
+            data = self._read_capped(response)
+            if data is None:
+                self._send(
+                    502,
+                    json.dumps(
+                        {
+                            "error": {
+                                "message": "helix: upstream response exceeded "
+                                f"{MAX_RESPONSE_BYTES} bytes",
+                                "type": "helix_response_too_large",
+                            }
+                        }
+                    ).encode(),
+                    "application/json",
+                )
+                return
             self._send(
                 response.status,
                 data,
@@ -412,7 +474,15 @@ class _Proxy(BaseHTTPRequestHandler):
             connection.close()
 
     def _relay_completion(self, response, payload: dict, content_type: str) -> None:
-        data = response.read()
+        data = self._read_capped(response)
+        if data is None:
+            self._refuse_unparseable(
+                payload,
+                f"upstream response exceeded {MAX_RESPONSE_BYTES} bytes",
+                stream=False,
+                error_type="helix_response_too_large",
+            )
+            return
         if response.status != 200:
             # A provider error is not an exchange: nothing was said, so nothing is sealed.
             self._send(response.status, data, content_type or "application/json")
@@ -454,6 +524,7 @@ class _Proxy(BaseHTTPRequestHandler):
         assembler = _Assembler()
         terminator = False
         poisoned = None
+        relayed = 0
         try:
             while True:
                 line = response.readline()
@@ -471,6 +542,10 @@ class _Proxy(BaseHTTPRequestHandler):
                         # the receipt never covered. Stop, and say why.
                         poisoned = f"stream carried an unparseable chunk: {chunk[:60]!r}"
                         break
+                relayed += len(line)
+                if relayed > MAX_RESPONSE_BYTES:
+                    poisoned = f"stream exceeded {MAX_RESPONSE_BYTES} bytes"
+                    break
                 self._write_chunk(line)
         finally:
             response.close()

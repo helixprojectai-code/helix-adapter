@@ -146,6 +146,104 @@ def record(
         conn.close()
 
 
+def reserve(
+    tenant: str,
+    period: str | None = None,
+    at: datetime | None = None,
+    path: Path | None = None,
+) -> int:
+    """Take one decision from the tenant's row and return the count *including* it.
+
+    A ceiling read in one statement and spent in another is a ceiling two callers can both fit
+    under: both read 0 against a cap of 1, both proceed. The increment therefore happens in the
+    same statement as the read, and the caller compares the returned total against its cap. Being
+    one over is the answer "refuse", not a reason to read again.
+    """
+    if not tenant:
+        raise ValueError("tenant required: metering an anonymous request is meaningless")
+    now = (at or datetime.now(timezone.utc)).isoformat()
+    key = period_key(period, at)
+    conn = _connect(path)
+    try:
+        row = conn.execute(
+            """
+            INSERT INTO usage_meter
+                (tenant, period, decisions, model_calls, prompt_tokens, completion_tokens,
+                 total_tokens, first_seen, updated)
+            VALUES (?, ?, 1, 0, 0, 0, 0, ?, ?)
+            ON CONFLICT(tenant, period) DO UPDATE SET
+                decisions = decisions + 1,
+                updated   = excluded.updated
+            RETURNING decisions
+            """,
+            (tenant, key, now, now),
+        ).fetchone()
+        conn.commit()
+        return int(row[0])
+    finally:
+        conn.close()
+
+
+def refund(
+    tenant: str,
+    period: str | None = None,
+    at: datetime | None = None,
+    path: Path | None = None,
+) -> int:
+    """Give a reserved decision back — the work it was reserved for did not happen."""
+    now = (at or datetime.now(timezone.utc)).isoformat()
+    key = period_key(period, at)
+    conn = _connect(path)
+    try:
+        row = conn.execute(
+            """
+            UPDATE usage_meter SET decisions = MAX(decisions - 1, 0), updated = ?
+            WHERE tenant = ? AND period = ?
+            RETURNING decisions
+            """,
+            (now, tenant, key),
+        ).fetchone()
+        conn.commit()
+        return int(row[0]) if row else 0
+    finally:
+        conn.close()
+
+
+def settle(
+    tenant: str,
+    usage: dict | None = None,
+    period: str | None = None,
+    at: datetime | None = None,
+    path: Path | None = None,
+) -> dict:
+    """Add the tokens a completed call spent. The decision was already reserved, so it is not
+    counted again — otherwise a settled call would bill two questions."""
+    usage = usage or {}
+    now = (at or datetime.now(timezone.utc)).isoformat()
+    key = period_key(period, at)
+    prompt = int(usage.get("prompt_tokens", 0) or 0)
+    completion = int(usage.get("completion_tokens", 0) or 0)
+    total = int(usage.get("total_tokens", 0) or (prompt + completion))
+    conn = _connect(path)
+    try:
+        conn.execute(
+            """
+            UPDATE usage_meter SET
+                model_calls       = model_calls + 1,
+                prompt_tokens     = prompt_tokens + ?,
+                completion_tokens = completion_tokens + ?,
+                total_tokens      = total_tokens + ?,
+                updated           = ?
+            WHERE tenant = ? AND period = ?
+            """,
+            (prompt, completion, total, now, tenant, key),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return read(tenant, period=period, at=at, path=path)
+
+
 def read(
     tenant: str,
     period: str | None = None,
