@@ -14,6 +14,14 @@ namespace Helix {
         }
     };
 
+    action "read_repo_file" appliesTo {
+        principal: [Agent],
+        resource: [Environment],
+        context: {
+            path: String
+        }
+    };
+
     action "helix_write_file" appliesTo {
         principal: [Agent],
         resource: [Environment],

@@ -138,6 +138,34 @@ when {
     || context.command like "*.gnupg*"
 };
 
+// ── Repo reads, sealed like everything else ──────────────────────────────
+//
+// read_repo_file arrived before this policy existed and minted no receipt. It reads now through the
+// same gate, so the permit is explicit rather than implied by absence. Confinement to the repo root
+// is enforced in code with realpath — Cedar cannot compare one context string against another — and
+// only a path that already passed that check reaches this decision, which is why the permit does not
+// restate the root here.
+
+permit(
+    principal is Helix::Agent,
+    action == Helix::Action::"read_repo_file",
+    resource is Helix::Environment
+);
+
+forbid(
+    principal is Helix::Agent,
+    action == Helix::Action::"read_repo_file",
+    resource is Helix::Environment
+)
+when {
+    context.path like "*/.ssh/*"
+    || context.path like "*/id_rsa*"
+    || context.path like "*/id_ed25519*"
+    || context.path like "*.pem"
+    || context.path like "*/.aws/*"
+    || context.path like "*/.gnupg/*"
+};
+
 // ── File writes, confined to the sandbox ─────────────────────────────────
 
 permit(
