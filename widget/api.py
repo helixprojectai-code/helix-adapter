@@ -207,13 +207,24 @@ def _release_decision(validation: dict, marker_count: int, drift: float):
 
 
 def _refusal_notice(validation: dict, decision) -> str:
-    """What the visitor gets instead of an answer the gate refused to release."""
-    findings = "; ".join(validation["issues"]) or "the release gate refused this answer"
+    """What the visitor gets instead of an answer the gate refused to release.
+
+    The violation *classes* are named; the offending excerpts are not. Quoting the fabrication
+    beside the word "refused" still shows the visitor the fabrication — a codename or a path
+    reproduced as evidence reads as fact to anyone skimming. The classes say what went wrong, the
+    receipt keeps the finding in full, and the answer itself never leaves.
+    """
+    classes = []
+    for issue in validation["issues"]:
+        head = issue.split(":")[0].strip()
+        if head:
+            classes.append(head)
+    findings = "; ".join(dict.fromkeys(classes)) or "the release gate refused this answer"
     return (
-        "[UNCERTAIN] Answer withheld. The model produced a response and the gate refused to "
-        f"release it: {findings}. Decision: {decision.reason}. "
-        "This exchange is recorded as a refusal, with a hash of the withheld answer, and the "
-        "response itself was not served."
+        "[UNCERTAIN] Answer withheld. The model produced a response and the release gate refused "
+        f"to serve it: {findings}. The answer was not shown to you, and this exchange is recorded "
+        "as a refusal — with the violation and a hash of the withheld answer — in the public "
+        "receipts."
     )
 
 
