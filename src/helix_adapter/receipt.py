@@ -173,6 +173,63 @@ def make_receipt(
     return receipt
 
 
+def make_action_receipt(
+    *,
+    session_id: str,
+    turn: int,
+    model: str,
+    phase: str,
+    verdict: str,
+    action: dict,
+    policy_hash: str | None = None,
+    reason: str | None = None,
+    result_summary: str | None = None,
+    context_hash: str | None = None,
+    prev_chain_hash: str = "",
+) -> dict:
+    """Create a tamper-evident receipt for a tool *action* (RFC 0003 action gate).
+
+    Two phases per attempt, both in the chain:
+
+    * ``intent`` — sealed before the wire moves. ``verdict`` is ``proposed``; the gate has
+      not necessarily decided yet, its only job is that the attempt exists on disk first.
+    * ``outcome`` — sealed after. ``verdict`` is ``executed``, ``failed``, or ``denied``.
+
+    An intent with no matching outcome is therefore a readable forensic signature: the
+    process died between authorisation and completion, and the ledger says so.
+
+    The tool's argument values are deliberately NOT stored — only a truncated hash of the
+    context — because arguments can carry secrets and a receipt is a long-lived record.
+    """
+    ts = time.time()
+    timestamp = (
+        time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(ts))
+        + f".{int((ts % 1) * 1_000_000_000):09d}Z"
+    )
+    receipt = {
+        "exchange_id": hashlib.sha256(f"{session_id}|{turn}|{phase}|{ts}".encode()).hexdigest()[
+            :16
+        ],
+        "session_id": session_id,
+        "turn": turn,
+        "timestamp": timestamp,
+        "model": model,
+        "kind": "action",
+        "phase": phase,
+        "verdict": verdict,
+        "action": action,
+        "policy_hash": policy_hash,
+        "reason": reason,
+        "result_summary": result_summary,
+        "context_hash": context_hash,
+        "canonical_version": "1.0",
+    }
+    receipt_hash = hashlib.sha256(receipt_hash_bytes(receipt)).hexdigest()
+    receipt["hash"] = receipt_hash
+    receipt["chain_hash"] = hashlib.sha256((prev_chain_hash + receipt_hash).encode()).hexdigest()
+    return receipt
+
+
 def receipt_to_json(receipt: dict, indent: int = 2) -> str:
     """Serialize a receipt to pretty-printed JSON."""
     return json.dumps(receipt, indent=indent, default=str)

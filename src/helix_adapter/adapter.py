@@ -21,6 +21,9 @@ Usage (with Cedar action gating):
 
 from __future__ import annotations
 
+import hashlib
+import json
+import uuid
 import warnings
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
@@ -28,7 +31,8 @@ from typing import Any, Callable, Optional
 from .drift import compute_drift
 from .markers import extract_claims
 from .prompt import CONSTITUTIONAL_PROMPT, system_messages
-from .receipt import make_receipt
+from .receipt import make_action_receipt, make_receipt
+from .store import ReceiptStore
 
 # Cedar integration (optional)
 try:
@@ -94,11 +98,22 @@ class HelixAdapter:
         model_name: str = "unknown",
         drift_method: str = "char",
         cedar_policy: Optional["CedarPolicy"] = None,
+        store: Optional[ReceiptStore] = None,
     ):
         self.model_fn = model_fn
         self.model_name = model_name
         self.drift_method = drift_method
         self._history: list[dict] = []
+
+        # Action ledger (optional). Without a store, a gated tool call leaves no record
+        # anywhere — the gate still denies, but nothing durable says it was attempted.
+        self.store = store
+        self.session_id = hashlib.sha256(f"{self.model_name}|{uuid.uuid4()}".encode()).hexdigest()[
+            :16
+        ]
+        self._action_turn = 0
+        self._action_chain_hash = ""
+        self._action_receipts: list[dict] = []
 
         # Cedar integration (optional)
         self.cedar_policy = cedar_policy
@@ -136,6 +151,58 @@ class HelixAdapter:
             "error": None,
             "policy_hash": self.cedar_policy.policy_hash,
         }
+
+    def _seal_action(
+        self,
+        *,
+        phase: str,
+        verdict: str,
+        action: dict,
+        tool_call: dict,
+        decision: Any = None,
+        reason: str | None = None,
+        result: Any = None,
+        policy_hash: str | None = None,
+    ) -> dict | None:
+        """Append one action receipt to the ledger, if a store is attached.
+
+        Callers must invoke this with ``phase="intent"`` *before* the tool body is
+        entered. That ordering is the whole invariant: an interrupted action leaves an
+        intent with no outcome, so the ledger can say "this was about to happen and we
+        do not know whether it finished" instead of being silent about it.
+        """
+        if self.store is None:
+            return None
+
+        context = tool_call.get("context") or {}
+        context_hash = None
+        if context:
+            context_json = json.dumps(context, sort_keys=True, default=str)
+            context_hash = hashlib.sha256(context_json.encode()).hexdigest()[:16]
+
+        receipt = make_action_receipt(
+            session_id=self.session_id,
+            turn=self._action_turn,
+            model=self.model_name,
+            phase=phase,
+            verdict=verdict,
+            action=action,
+            policy_hash=policy_hash or getattr(decision, "policy_hash", None),
+            reason=reason,
+            result_summary=(str(result)[:300] if result is not None else None),
+            context_hash=context_hash,
+            prev_chain_hash=self._action_chain_hash,
+        )
+        self.store.save(receipt)
+        self._action_chain_hash = receipt["chain_hash"]
+        self._action_turn += 1
+        self._action_receipts.append(receipt)
+        return receipt
+
+    @property
+    def action_receipts(self) -> list[dict]:
+        """Action receipts sealed by this adapter, in chain order."""
+        return list(self._action_receipts)
 
     @property
     def history(self) -> list[dict]:
@@ -212,9 +279,36 @@ class HelixAdapter:
                         "context": kwargs,
                     }
 
+                    action = {
+                        "name": name,
+                        "principal": tool_call["principal"],
+                        "action": tool_call["action"],
+                        "resource": tool_call["resource"],
+                    }
+
+                    # Seal the intent BEFORE the gate is consulted and BEFORE the wire
+                    # moves. The policy hash is static, so the record can already name
+                    # the policy this was proposed under — non-repudiation survives even
+                    # if the process dies before a decision is reached.
+                    self._seal_action(
+                        phase="intent",
+                        verdict="proposed",
+                        action=action,
+                        tool_call=tool_call,
+                        policy_hash=getattr(self.cedar_policy, "policy_hash", None),
+                    )
+
                     # Pre-execution check
                     allowed, reason, decision = self._pre_tool_hook.run(tool_call)
                     if not allowed:
+                        self._seal_action(
+                            phase="outcome",
+                            verdict="denied",
+                            action=action,
+                            tool_call=tool_call,
+                            decision=decision,
+                            reason=reason,
+                        )
                         raise HelixSecurityViolation(
                             f"Tool '{name}' denied by Cedar policy: {reason}",
                             decision=decision,
@@ -224,12 +318,32 @@ class HelixAdapter:
                             context=tool_call.get("context"),
                         )
 
-                    # Execute tool
-                    result = original_func(*args, **kwargs)
+                    # Execute tool — the OS is reached only after the intent is durable.
+                    try:
+                        result = original_func(*args, **kwargs)
+                    except BaseException as exc:
+                        self._seal_action(
+                            phase="outcome",
+                            verdict="failed",
+                            action=action,
+                            tool_call=tool_call,
+                            decision=decision,
+                            reason=f"{type(exc).__name__}: {exc}",
+                        )
+                        raise
 
-                    # Post-execution receipt
+                    self._seal_action(
+                        phase="outcome",
+                        verdict="executed",
+                        action=action,
+                        tool_call=tool_call,
+                        decision=decision,
+                        result=result,
+                    )
+
+                    # Post-execution receipt (Cedar-layer ActionReceipt)
                     self._post_tool_hook.run(
-                        exchange_id="session-default",
+                        exchange_id=self.session_id,
                         tool_name=name,
                         decision=decision,
                         result=result,
@@ -240,8 +354,57 @@ class HelixAdapter:
 
                 self._tools[name] = wrapped
                 return wrapped
+            elif self.store is not None:
+                # No gate, but there is a ledger: an ungated tool is the least governed
+                # thing here, so it still gets sealed. policy_hash stays None, which is
+                # how a reader tells "gated and allowed" from "never asked".
+                original_func = func
+
+                def wrapped(*args, **kwargs):
+                    tool_call = {
+                        "tool_name": name,
+                        "principal": 'Helix::Agent::"default"',
+                        "action": f'Helix::Action::"{name}"',
+                        "resource": 'Helix::Environment::"default"',
+                        "context": kwargs,
+                    }
+                    action = {
+                        "name": name,
+                        "principal": tool_call["principal"],
+                        "action": tool_call["action"],
+                        "resource": tool_call["resource"],
+                    }
+
+                    self._seal_action(
+                        phase="intent",
+                        verdict="proposed",
+                        action=action,
+                        tool_call=tool_call,
+                    )
+                    try:
+                        result = original_func(*args, **kwargs)
+                    except BaseException as exc:
+                        self._seal_action(
+                            phase="outcome",
+                            verdict="failed",
+                            action=action,
+                            tool_call=tool_call,
+                            reason=f"{type(exc).__name__}: {exc}",
+                        )
+                        raise
+                    self._seal_action(
+                        phase="outcome",
+                        verdict="executed",
+                        action=action,
+                        tool_call=tool_call,
+                        result=result,
+                    )
+                    return result
+
+                self._tools[name] = wrapped
+                return wrapped
             else:
-                # No Cedar configured → register normally
+                # No Cedar and no ledger configured → register normally
                 self._tools[name] = func
                 return func
 
