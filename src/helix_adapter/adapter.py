@@ -10,9 +10,16 @@ Usage (Duck Gate only):
 
 Usage (with Cedar action gating):
     from helix_adapter.cedar import CedarPolicy
+    from helix_adapter.store import SQLiteReceiptStore
 
     cedar = CedarPolicy()
-    adapter = HelixAdapter(model_fn=my_model_fn, cedar_policy=cedar)
+    # An armed gate requires a ledger: the intent of every tool call is sealed before
+    # it is dispatched, and its outcome sealed after.
+    adapter = HelixAdapter(
+        model_fn=my_model_fn,
+        cedar_policy=cedar,
+        store=SQLiteReceiptStore("~/.helix/sessions.db"),
+    )
 
     @adapter.register_tool("bash")
     def run_bash(command: str):
@@ -126,6 +133,17 @@ class HelixAdapter:
         self._pre_tool_hook = None
         self._post_tool_hook = None
         self._tools: dict[str, Callable] = {}
+
+        # An armed gate requires a ledger. A policy that can deny and execute while
+        # nothing durable records the attempt is the arrangement this exists to remove,
+        # and forgetting a keyword argument should not be able to recreate it.
+        if self.cedar_policy is not None and self.store is None:
+            raise ValueError(
+                "HelixAdapter: a Cedar policy was given but no receipt store was. "
+                "An armed gate without a ledger can deny or execute an action with no "
+                "durable record that it was ever attempted. Pass "
+                "store=SQLiteReceiptStore(...), or InMemoryReceiptStore() for tests."
+            )
 
         if self.cedar_policy:
             if self.cedar_policy.is_fail_closed:
