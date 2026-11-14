@@ -194,6 +194,15 @@ class HelixAdapter:
                 self._pre_tool_hook = PreToolUseHook(self.cedar_policy)
                 self._post_tool_hook = PostToolUseHook(self.cedar_policy)
 
+    def cedar_status(self) -> dict:
+        """What this adapter's exchange path will actually record for Cedar.
+
+        Public because reporting it is not the same question as asking what policy file exists on
+        disk: a gate that is loaded but never consulted produces receipts saying `not_configured`,
+        and a health probe that reads the file instead of the path will happily report both.
+        """
+        return self._cedar_status()
+
     def _cedar_status(self) -> dict:
         """Build Cedar status dict for inclusion in exchange receipts."""
         if self.cedar_policy is None:

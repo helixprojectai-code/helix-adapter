@@ -1,0 +1,19 @@
+# Installed as ~/.config/systemd/user/helix-trial.service on helix2vm (Linger=yes, so it survives
+# logout). The lane was previously an orphaned nohup in a logind session scope — no supervisor, no
+# restart, and a logind GC away from silently going dark. The tunnel points at 127.0.0.1:8002.
+[Unit]
+Description=Helix Constitutional Chat API (public trial lane)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/steve/helix/trial-src/widget
+EnvironmentFile=/home/steve/.helix/trial.env
+ExecStart=/home/steve/helix/trial-src/.venv/bin/python -m uvicorn api:app --host 127.0.0.1 --port 8002
+Restart=on-failure
+RestartSec=5
+StandardOutput=append:/home/steve/helix/trial-src/widget/api.log
+StandardError=append:/home/steve/helix/trial-src/widget/api.log
+
+[Install]
+WantedBy=default.target

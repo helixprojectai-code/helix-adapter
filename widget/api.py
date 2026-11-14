@@ -793,9 +793,16 @@ async def health():
         from helix_adapter.cedar import CedarGate
 
         gate = CedarGate()
+        in_path = adapter.cedar_status()
         cedar_info = {
+            # What is on disk …
             "cedar_policy_hash": gate.policy_hash,
-            "cedar_policy_loaded": bool(gate.policy_text),
+            "cedar_policy_on_disk": bool(gate.policy_text),
+            # … and whether the path that actually answers questions consults it. A hash without
+            # `cedar_gate_in_path` is an unused policy file, not enforcement — the receipt is the
+            # truthful report, so report the receipt's view and name it as such.
+            "cedar_gate_in_path": bool(in_path.get("active")),
+            "cedar_gate_status": in_path.get("status"),
         }
     except Exception:
         cedar_info = {"cedar": "not available"}

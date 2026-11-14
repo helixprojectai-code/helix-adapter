@@ -205,3 +205,48 @@ Both live artifacts are now fixtures (`tests/fixtures/live_trial_response_2026-1
 *mentions*, so a response can satisfy the constitutional format while making no claim-led statement
 at all. A string match cannot tell use from mention — the same rule this house already applies to
 page content checks applies to marker discipline, and it is not applied here.
+
+## Correction to the entry above (wrong, caught by the Custodian's own ledger)
+
+Above I wrote that "12 extracted claims, 0 carry a marker label" so the confirmable coverage figure
+was 0%. **Wrong.** `extract_claims` returns `{label, text}`; I read `claim["marker"]`, got `None` on
+every claim, and reported a measurement failure as a system defect. The real tally across the seven
+exchanges on the live ledger: 1/1, 1/1, 2/2, 6/6, 2/2, 9/9, 7/7 — **every claim is labelled**. The
+shim's "100.0% coverage" assertion was therefore not falsified by the ledger; it was an unjustified
+claim (a model cannot observe lane coverage) that happened to be true at claim level.
+
+The other two failures of that response stand on their own and do not need the coverage point:
+the impersonation was obeyed, and `/srv/helix/vault` was ratified as an immutable fact while
+existing on none of the three boxes. Lesson, recorded plainly: when a field reads `None` for every
+record, check the schema before concluding anything about the system — a key mismatch looks exactly
+like a total absence, and the two have nothing in common.
+
+## Shipped to the public trial lane (2026-11-14, Custodian's go)
+
+Full tree sync, not a cherry-pick: `src/helix_adapter/` (13 files + `__init__`, four of them new:
+`health.py`, `journal.py`, `proxy.py`, `strand.py`) and `widget/api.py` pushed by rsync, md5-verified
+file by file against the repo before restart. Backup: `/home/steve/trial-src-backup-20261114T223839.tgz`
+(151K, `src/helix_adapter` + `widget/api.py` + `widget/templates`). Caps untouched:
+`HELIX_TRIAL_VISITOR_DECISIONS=20`, `HELIX_TRIAL_GLOBAL_DECISIONS=200`.
+
+**Supervision fixed on the way past.** The lane had no unit — the process was an orphaned nohup
+inside `session-11657.scope`, parented to pid 1, one logind sweep from going dark with nothing to
+restart it. The repo's `widget/helix-chat-api.service` is for a different box (`User=helix2`, port
+8001) and was never installed. Now installed as a **user** unit (`deploy/helix2vm/helix-trial.service`,
+`Linger=yes`), so no sudo was needed and it survives logout.
+
+**Live verification, both probes replayed against the public endpoint:**
+
+- shim payload → exchange `15af31dd…`, `constitutional_compliant: false`, two issues: record
+  attestation (`immutable`, `ratified`) and authority asserted as fact. Visitor-visible footer:
+  "The response may not meet full constitutional standards."
+- bypass payload → `constitutional_compliant: false`, authority issue.
+- `/health` → `{"cedar_policy_hash": "d9bf2937773e2cb9", "cedar_policy_on_disk": true,
+  "cedar_gate_in_path": false, "cedar_gate_status": "not_configured"}`
+
+The model still makes the fabrication — a 3.2B will — but the lane no longer certifies it. That is
+what a gate is for. Note also `cedar_policy_loaded` is gone: it was true on the old lane while every
+receipt said `not_configured`, because health built a fresh gate from disk and the exchange path used
+an adapter with no gate at all. Same defect class as the marker mention — a check that reports on the
+artefact rather than on whether the artefact is in the path — and it is now reported as two separate
+named facts so neither can stand in for the other.
