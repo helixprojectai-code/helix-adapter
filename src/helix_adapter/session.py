@@ -116,6 +116,11 @@ class JointReceipt:
     constitutional_compliant: bool = True
     constitutional_issues: list = None
 
+    # What the model proposed as tool calls, when the exchange was recorded rather than
+    # made by send(). Absent on rows that have no proposals, so existing receipt hashes and
+    # their golden vectors are untouched.
+    tool_calls: Optional[list] = None
+
     def __post_init__(self):
         if self.constitutional_issues is None:
             self.constitutional_issues = []
@@ -123,7 +128,12 @@ class JointReceipt:
     def to_dict(self) -> dict:
         import dataclasses
 
-        return dataclasses.asdict(self)
+        data = dataclasses.asdict(self)
+        if data.get("tool_calls") is None:
+            # Added to the schema after the fact: absent when unset, so a receipt sealed
+            # before it existed still produces the same canonical bytes and the same hash.
+            data.pop("tool_calls", None)
+        return data
 
 
 class HelixSession:
@@ -207,26 +217,74 @@ class HelixSession:
         )
         return instance
 
+    @classmethod
+    def attach(
+        cls,
+        session_id: str,
+        store: ReceiptStore,
+        model_name: str = "unknown",
+        drift_threshold: Optional[DriftThreshold] = None,
+    ) -> "HelixSession":
+        """Bind to an existing session's journal without owning the model call.
+
+        The recorder case: a proxy or sidecar sees exchanges that another process made, and
+        needs this session's chain head, tree and sequence — not a conversation window and
+        not a ``model_fn`` it will never call.
+        """
+        session = cls(
+            model_fn=None,
+            model_name=model_name,
+            drift_threshold=drift_threshold,
+            store=store,
+            session_id=session_id,
+        )
+        turns = [
+            r.get("turn") for r in store.get_session(session_id) if isinstance(r.get("turn"), int)
+        ]
+        session._turn = max(turns) + 1 if turns else 0
+        return session
+
     # ------------------------------------------------------------------ #
     # Core — send
     # ------------------------------------------------------------------ #
 
     def send(self, message: str) -> JointReceipt:
         """Send a message, get a JointReceipt back."""
-        # Build context
         if not self._context:
             self._context = system_messages()
         self._context.append({"role": "user", "content": message})
 
-        # Call model
         response = self.model_fn(self._context)
         self._context.append({"role": "assistant", "content": response})
 
+        return self.record_exchange(message, response)
+
+    def record_exchange(
+        self,
+        user_message: str,
+        assistant_response: str,
+        *,
+        model: Optional[str] = None,
+        tool_calls: Optional[list] = None,
+        turn: Optional[int] = None,
+    ) -> JointReceipt:
+        """Seal one model exchange that already happened, without making the call.
+
+        For agents that call a model themselves — an agent process talking to a provider
+        over HTTP cannot be made to pass its conversation through ``send()``, and asking it
+        to is not on the table. This produces exactly the receipt ``send()`` would have
+        produced for the same pair of messages, sealed into the same journal, so a session
+        can mix owned and recorded exchanges and still replay as one chain under one root.
+
+        ``tool_calls`` records what the model proposed (name and arguments per call). It is
+        the claim half of the join: an action intent links to the proposal that named it,
+        and a call with no recorded proposal is visibly unlinked rather than assumed.
+        """
         # Duck Gate
-        claims = extract_claims(response)
-        drift = compute_drift(response, claims)
+        claims = extract_claims(assistant_response)
+        drift = compute_drift(assistant_response, claims)
         tier = self.threshold.tier(drift)
-        compliance = validate_response(response)
+        compliance = validate_response(assistant_response)
 
         # Cedar status
         cedar_status = "not_configured"
@@ -239,8 +297,9 @@ class HelixSession:
                 cedar_policy_hash = getattr(self.cedar_policy, "policy_hash", None)
 
         # Build receipt dict for hashing
+        this_turn = self._turn if turn is None else turn
         exchange_id = hashlib.sha256(
-            (self.session_id + str(self._turn) + str(time.time())).encode()
+            (self.session_id + str(this_turn) + str(time.time())).encode()
         ).hexdigest()[:16]
 
         ts = time.time()
@@ -252,11 +311,11 @@ class HelixSession:
         receipt_body = {
             "exchange_id": exchange_id,
             "session_id": self.session_id,
-            "turn": self._turn,
+            "turn": this_turn,
             "timestamp": timestamp,
-            "model": self.model_name,
-            "user_message": message,
-            "assistant_response": response,
+            "model": model or self.model_name,
+            "user_message": user_message,
+            "assistant_response": assistant_response,
             "claims": claims,
             "drift_score": round(drift, 4),
             "drift_tier": tier,
@@ -274,6 +333,11 @@ class HelixSession:
             "constitutional_issues": compliance["issues"],
         }
 
+        if tool_calls:
+            # Sealed as part of the receipt body: what the model proposed cannot be edited
+            # out afterwards without breaking this row's hash.
+            receipt_body["tool_calls"] = tool_calls
+
         # Self-hash
         receipt_hash = hashlib.sha256(receipt_hash_bytes(receipt_body)).hexdigest()
 
@@ -287,12 +351,14 @@ class HelixSession:
         )
 
         # Sealed through the session journal so this leaf and the session's action leaves
-        # share one root, one chain and one sequence.
+        # share one root, one chain and one sequence. An exchange with no proposals seals a
+        # body identical to what earlier versions wrote — a row must not gain a null field
+        # just because the schema grew one, or every receipt hash in the estate changes.
         row = self._journal.seal({**receipt.to_dict(), "hash": None}, INFERENCE_RECEIPT)
         receipt.hash = row["hash"]
         receipt.chain_hash = row["chain_hash"]
         receipt.merkle_root = row["merkle_root"]
-        self._turn += 1
+        self._turn = max(self._turn, this_turn) + 1
 
         return receipt
 

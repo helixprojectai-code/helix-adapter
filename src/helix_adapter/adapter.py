@@ -40,7 +40,7 @@ from .drift import compute_drift
 from .journal import SessionJournal
 from .markers import extract_claims
 from .prompt import CONSTITUTIONAL_PROMPT, system_messages
-from .receipt import make_action_receipt, make_receipt
+from .receipt import context_fingerprint, make_action_receipt, make_receipt
 from .store import ReceiptStore
 
 # Cedar integration (optional)
@@ -243,6 +243,7 @@ class HelixAdapter:
             reason=reason,
             result_summary=(str(result)[:300] if result is not None else None),
             context_hash=context_hash,
+            context_fingerprint=context_fingerprint(context),
             prev_chain_hash=self._journal.chain_hash,
             journal=self._journal,
         )

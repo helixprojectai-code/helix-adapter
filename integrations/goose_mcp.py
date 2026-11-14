@@ -138,7 +138,9 @@ def run_command(command: str, timeout: int = 30) -> str:
     )
     output = (completed.stdout or "") + (completed.stderr or "")
     if completed.returncode != 0:
-        _fail(f"exit {completed.returncode}: {output.strip()[:2000]}")
+        # The command ran: this is a fault, not a refusal. Sealing it as `denied` would say
+        # the guard stopped something that the guard had already allowed.
+        raise RuntimeError(f"exit {completed.returncode}: {output.strip()[:2000]}")
     return output
 
 

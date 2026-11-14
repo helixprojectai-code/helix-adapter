@@ -28,6 +28,7 @@ from pathlib import Path
 
 from .journal import verify_merkle
 from .receipt import unresolved_actions, verify_chain
+from .strand import link_actions
 
 
 def check_ledger(store) -> dict:
@@ -45,6 +46,7 @@ def check_ledger(store) -> dict:
         by_session.setdefault(receipt.get("session_id") or "", []).append(receipt)
 
     sessions = []
+    strand_links: list[dict] = []
     for session_id, rows in sorted(by_session.items()):
         # Ordered by leaf sequence, not by turn: tool calls advance the ledger without
         # the model taking a turn, so turn order stops being seal order once the two
@@ -60,6 +62,14 @@ def check_ledger(store) -> dict:
                 "merkle_ok": verify_merkle(rows),
             }
         )
+        # Per session: which action intents can be traced to a model proposal, and which
+        # cannot. Reported, not enforced — an operator-issued command is legitimately
+        # unlinked, and calling that unhealthy would train people to ignore the alarm.
+        links = link_actions(rows)
+        for entry in links["unlinked"]:
+            strand_links.append({**entry, "session_id": session_id, "linked": False})
+        for entry in links["linked"]:
+            strand_links.append({**entry, "session_id": session_id, "linked": True})
 
     orphans = unresolved_actions(receipts)
     unresolved = [
@@ -79,6 +89,12 @@ def check_ledger(store) -> dict:
         "receipts": len(receipts),
         "sessions": sessions,
         "unresolved": unresolved,
+        "strand": {
+            "intents": len(strand_links),
+            "linked": sum(1 for e in strand_links if e["linked"]),
+            "unlinked": sum(1 for e in strand_links if not e["linked"]),
+            "unlinked_actions": [e for e in strand_links if not e["linked"]],
+        },
     }
 
 
@@ -93,6 +109,12 @@ def format_report(report: dict, db_path: str) -> str:
         f"chain: {chain}",
         f"merkle: {merkle}",
         f"unresolved: {len(report['unresolved'])}",
+        "strand: %d action(s), %d linked to a model proposal, %d unlinked"
+        % (
+            report["strand"]["intents"],
+            report["strand"]["linked"],
+            report["strand"]["unlinked"],
+        ),
         f"healthy: {'yes' if report['healthy'] else 'NO'}",
     ]
     for session in report["sessions"]:

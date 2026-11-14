@@ -1,0 +1,425 @@
+# Copyright 2026 Helix AI Innovations Inc.
+# SPDX-License-Identifier: Apache-2.0
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+
+"""Inference proxy: seal what the model said, in the same session as what the system did.
+
+An agent process that calls a provider itself cannot be made to route its conversation
+through ``HelixSession.send()`` — it speaks HTTP and nothing else. So the seam moves: the
+agent is pointed at this proxy instead of at the provider, and every exchange that passes
+through is sealed as an ``inference_receipt`` in the session journal, next to the
+``action_intent``/``action_outcome`` leaves the action plane writes.
+
+That gives one session, one chain and one Merkle root over the claim and the effect, and it
+makes the join in :mod:`helix_adapter.strand` possible: a tool call can be traced to the
+model turn that proposed it, or shown to have no recorded proposal.
+
+Failure behaviour, and why it is this way
+-----------------------------------------
+Sealing happens *before* the client is told the response is complete. A non-streaming reply is
+buffered, sealed, then returned. A streaming reply is relayed as it arrives — but the final
+``[DONE]`` is withheld until the seal lands, and if the seal fails the stream ends with an
+error event instead. The consequence is deliberate: an unsealed claim cannot become an action,
+because a client that never sees a completed response does not execute the tool calls in it.
+
+Environment
+-----------
+``HELIX_PROXY_UPSTREAM``    provider base URL (default ``http://127.0.0.1:11435``)
+``HELIX_LEDGER_DB``         ledger path (default ``~/.helix/ledger.db``)
+``HELIX_PROXY_SESSION``     session id to seal into (default ``goose``)
+``HELIX_PROXY_HOST``/``_PORT``  listen address (default ``127.0.0.1:11436``)
+``HELIX_PROXY_MODEL``       model name recorded when the request does not name one
+"""
+
+from __future__ import annotations
+
+import http.client
+import json
+import os
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from .session import HelixSession
+from .store import SQLiteReceiptStore
+
+#: Hop-by-hop headers must not be forwarded; the rest of the client's headers travel as-is so
+#: provider authentication keeps working (the proxy never needs to know the key).
+HOP_BY_HOP = {
+    "connection",
+    "keep-alive",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "te",
+    "trailers",
+    "transfer-encoding",
+    "upgrade",
+    "host",
+    "content-length",
+}
+
+#: Requests are relayed concurrently, but a session's journal is a single chain: seal one at a
+#: time within this process. Across processes the journal's own position race handling applies.
+_SEAL_LOCK = threading.Lock()
+
+
+def _user_message(payload: dict) -> str:
+    """The last user turn of a chat request, flattened to text."""
+    for message in reversed(payload.get("messages") or []):
+        if message.get("role") != "user":
+            continue
+        content = message.get("content")
+        if isinstance(content, str):
+            return content
+        if isinstance(content, list):
+            parts = [
+                part.get("text", "")
+                for part in content
+                if isinstance(part, dict) and part.get("type") in (None, "text")
+            ]
+            return "".join(parts)
+        return "" if content is None else str(content)
+    return ""
+
+
+class _Assembler:
+    """Rebuild one assistant message from an SSE stream, including tool calls.
+
+    Providers split content and tool arguments across arbitrary chunks; arguments arrive as
+    JSON *fragments* indexed by call, so they are concatenated per index and parsed once at
+    the end. A call whose arguments never parse is still recorded, with the raw text, because
+    dropping it would hide a proposal that the agent may well have acted on.
+    """
+
+    def __init__(self) -> None:
+        self.content: list[str] = []
+        self.calls: dict[int, dict] = {}
+        self.error: str | None = None
+
+    def feed(self, chunk: dict) -> None:
+        if not isinstance(chunk, dict):
+            return
+        if chunk.get("error"):
+            error = chunk["error"]
+            self.error = error.get("message") if isinstance(error, dict) else str(error)
+            return
+        for choice in chunk.get("choices") or []:
+            delta = choice.get("delta") or choice.get("message") or {}
+            piece = delta.get("content")
+            if isinstance(piece, str):
+                self.content.append(piece)
+            for call in delta.get("tool_calls") or []:
+                index = call.get("index", len(self.calls))
+                slot = self.calls.setdefault(
+                    index, {"id": call.get("id"), "name": None, "arguments": ""}
+                )
+                function = call.get("function") or {}
+                if function.get("name"):
+                    slot["name"] = (slot["name"] or "") + function["name"]
+                if function.get("arguments"):
+                    slot["arguments"] += function["arguments"]
+                if call.get("id"):
+                    slot["id"] = call["id"]
+
+    def text(self) -> str:
+        return "".join(self.content)
+
+    def tool_calls(self) -> list[dict]:
+        out = []
+        for index in sorted(self.calls):
+            slot = self.calls[index]
+            if not slot.get("name"):
+                continue
+            arguments = slot.get("arguments") or ""
+            try:
+                parsed = json.loads(arguments) if arguments.strip() else {}
+            except ValueError:
+                parsed = {"__unparsed__": arguments}
+            out.append({"id": slot.get("id"), "name": slot["name"], "arguments": parsed})
+        return out
+
+
+def _assistant_message(body: dict) -> tuple[str, list[dict]]:
+    """Text and tool calls of a non-streaming completion response."""
+    choices = body.get("choices") or []
+    if not choices:
+        return "", []
+    message = choices[0].get("message") or {}
+    content = message.get("content")
+    text = content if isinstance(content, str) else ""
+    calls = []
+    for call in message.get("tool_calls") or []:
+        function = call.get("function") or {}
+        if not function.get("name"):
+            continue
+        arguments = function.get("arguments")
+        if isinstance(arguments, str):
+            try:
+                arguments = json.loads(arguments) if arguments.strip() else {}
+            except ValueError:
+                arguments = {"__unparsed__": arguments}
+        calls.append({"id": call.get("id"), "name": function["name"], "arguments": arguments})
+    return text, calls
+
+
+class _Proxy(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server_version = "helix-inference-proxy/1.0"
+
+    # -- plumbing -------------------------------------------------------- #
+
+    def log_message(self, format: str, *args) -> None:  # noqa: A002 - base class signature
+        sys.stderr.write("proxy: " + (format % args) + "\n")
+
+    def _config(self) -> dict:
+        return self.server.config  # type: ignore[attr-defined]
+
+    def _upstream(self) -> tuple[http.client.HTTPConnection, str]:
+        config = self._config()
+        parts = urlsplit(config["upstream"])
+        connection = http.client.HTTPConnection(
+            parts.hostname or "127.0.0.1", parts.port or 80, timeout=config["timeout"]
+        )
+        return connection, (parts.path.rstrip("/") if parts.path else "")
+
+    def _forward_headers(self) -> dict:
+        headers = {}
+        for key, value in self.headers.items():
+            if key.lower() in HOP_BY_HOP:
+                continue
+            headers[key] = value
+        return headers
+
+    def _send(self, status: int, body: bytes, content_type: str, extra: dict | None = None):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        for key, value in (extra or {}).items():
+            self.send_header(key, value)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _seal(self, payload: dict, text: str, calls: list[dict]) -> str | None:
+        """Seal one exchange. Returns an error string on failure, None on success."""
+        config = self._config()
+        model = payload.get("model") or config["model"]
+        user_message = _user_message(payload)
+        try:
+            with _SEAL_LOCK:
+                session = config["session_obj"]
+                session.model_name = model
+                receipt = session.record_exchange(
+                    user_message, text, model=model, tool_calls=calls or None
+                )
+            return None if receipt else "no receipt produced"
+        except Exception as exc:  # noqa: BLE001 - a seal failure must be reported, not raised
+            sys.stderr.write(f"proxy: SEAL FAILED: {type(exc).__name__}: {exc}\n")
+            return f"{type(exc).__name__}: {exc}"
+
+    # -- request handling ------------------------------------------------ #
+
+    def do_GET(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler's naming
+        self._relay_simple("GET")
+
+    def do_POST(self) -> None:  # noqa: N802
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length) if length else b""
+        try:
+            payload = json.loads(raw) if raw else {}
+        except ValueError:
+            payload = {}
+
+        if not str(self.path).startswith("/v1/chat/completions") or not payload:
+            self._relay_simple("POST", raw)
+            return
+
+        connection, prefix = self._upstream()
+        try:
+            connection.request(
+                "POST", prefix + self.path, body=raw, headers=self._forward_headers()
+            )
+            response = connection.getresponse()
+        except Exception as exc:  # noqa: BLE001 - upstream down: say so, seal nothing
+            self._send(
+                502,
+                json.dumps({"error": {"message": f"upstream unreachable: {exc}"}}).encode(),
+                "application/json",
+            )
+            return
+
+        content_type = response.getheader("Content-Type", "")
+        streaming = bool(payload.get("stream")) and "event-stream" in content_type
+        if streaming:
+            self._relay_stream(response, payload, content_type)
+        else:
+            self._relay_completion(response, payload, content_type)
+        connection.close()
+
+    def _relay_simple(self, method: str, body: bytes | None = None) -> None:
+        connection, prefix = self._upstream()
+        try:
+            connection.request(
+                method, prefix + self.path, body=body, headers=self._forward_headers()
+            )
+            response = connection.getresponse()
+            data = response.read()
+            self._send(
+                response.status,
+                data,
+                response.getheader("Content-Type", "application/json"),
+            )
+        except Exception as exc:  # noqa: BLE001
+            self._send(
+                502,
+                json.dumps({"error": {"message": f"upstream unreachable: {exc}"}}).encode(),
+                "application/json",
+            )
+        finally:
+            connection.close()
+
+    def _relay_completion(self, response, payload: dict, content_type: str) -> None:
+        data = response.read()
+        if response.status != 200:
+            # A provider error is not an exchange: nothing was said, so nothing is sealed.
+            self._send(response.status, data, content_type or "application/json")
+            return
+        try:
+            body = json.loads(data)
+        except ValueError:
+            self._send(response.status, data, content_type or "application/json")
+            return
+
+        text, calls = _assistant_message(body)
+        failure = self._seal(payload, text, calls)
+        if failure:
+            # Sealed-or-nothing: the client must not treat this reply as complete.
+            self._send(
+                503,
+                json.dumps(
+                    {
+                        "error": {
+                            "message": f"helix: exchange not sealed ({failure})",
+                            "type": "helix_seal_failed",
+                        }
+                    }
+                ).encode(),
+                "application/json",
+            )
+            return
+        self._send(response.status, data, content_type or "application/json")
+
+    def _relay_stream(self, response, payload: dict, content_type: str) -> None:
+        self.send_response(response.status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
+
+        assembler = _Assembler()
+        terminator = False
+        try:
+            while True:
+                line = response.readline()
+                if not line:
+                    break
+                if line.startswith(b"data:"):
+                    chunk = line[5:].strip()
+                    if chunk == b"[DONE]":
+                        terminator = True
+                        break
+                    try:
+                        assembler.feed(json.loads(chunk))
+                    except ValueError:
+                        pass
+                self._write_chunk(line)
+        finally:
+            response.close()
+
+        if assembler.error and not assembler.text and not assembler.calls:
+            # The provider itself failed mid-stream; there is no claim to seal.
+            self._write_chunk(
+                b"data: " + json.dumps({"error": {"message": assembler.error}}).encode() + b"\n\n"
+            )
+            self._finish_chunked()
+            return
+
+        failure = self._seal(payload, assembler.text(), assembler.tool_calls())
+        if failure:
+            error = {
+                "error": {
+                    "message": f"helix: exchange not sealed ({failure})",
+                    "type": "helix_seal_failed",
+                }
+            }
+            self._write_chunk(b"data: " + json.dumps(error).encode() + b"\n\n")
+        elif terminator:
+            # Only now may the client consider the reply complete — and only now will it act
+            # on the tool calls inside it.
+            self._write_chunk(b"data: [DONE]\n\n")
+        self._finish_chunked()
+
+    def _write_chunk(self, data: bytes) -> None:
+        try:
+            self.wfile.write(b"%x\r\n%s\r\n" % (len(data), data))
+            self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            raise
+
+    def _finish_chunked(self) -> None:
+        try:
+            self.wfile.write(b"0\r\n\r\n")
+            self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+
+def build_server(
+    upstream: str,
+    ledger: str,
+    session_id: str,
+    host: str = "127.0.0.1",
+    port: int = 11436,
+    model: str = "unknown",
+    timeout: float = 300.0,
+) -> ThreadingHTTPServer:
+    """Create the proxy server. Exposed so tests can start one on an ephemeral port."""
+    store = SQLiteReceiptStore(str(ledger))
+    session = HelixSession.attach(session_id, store, model_name=model)
+    server = ThreadingHTTPServer((host, port), _Proxy)
+    server.config = {  # type: ignore[attr-defined]
+        "upstream": upstream,
+        "session_obj": session,
+        "session_id": session_id,
+        "model": model,
+        "timeout": timeout,
+    }
+    return server
+
+
+def main(argv: list[str] | None = None) -> int:
+    ledger = os.environ.get("HELIX_LEDGER_DB") or str(Path.home() / ".helix" / "ledger.db")
+    server = build_server(
+        upstream=os.environ.get("HELIX_PROXY_UPSTREAM", "http://127.0.0.1:11435"),
+        ledger=ledger,
+        session_id=os.environ.get("HELIX_PROXY_SESSION", "goose"),
+        host=os.environ.get("HELIX_PROXY_HOST", "127.0.0.1"),
+        port=int(os.environ.get("HELIX_PROXY_PORT", "11436")),
+        model=os.environ.get("HELIX_PROXY_MODEL", "unknown"),
+    )
+    host, port = server.server_address[:2]
+    sys.stderr.write(f"helix inference proxy: {host}:{port} -> ledger {ledger}\n")
+    sys.stderr.flush()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover - exercised as a process
+    raise SystemExit(main())

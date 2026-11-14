@@ -224,6 +224,24 @@ def make_receipt(
     return receipt
 
 
+def context_fingerprint(context: dict | None) -> list[list[str]]:
+    """Per-argument hashes: ``[[key, sha256(key|value)[:16]], ...]``, sorted by key.
+
+    A receipt stores no argument *value*, because arguments can carry secrets and a receipt
+    is a long-lived record. That rule made the two strands impossible to join: an action's
+    whole-context hash does not match the hash of what the model proposed, because the agent
+    adds defaults between the proposal and the call (goose turns ``{"command": "date -u"}``
+    into ``{"command": "date -u", "timeout": 30}``). Hashing each pair separately keeps the
+    values out of the ledger and still answers the question that matters — was this call the
+    one the model proposed? — as a subset test rather than an equality test.
+    """
+    if not context:
+        return []
+    return sorted(
+        [str(k), hashlib.sha256(f"{k}|{v}".encode()).hexdigest()[:16]] for k, v in context.items()
+    )
+
+
 def make_action_receipt(
     *,
     session_id: str,
@@ -237,6 +255,7 @@ def make_action_receipt(
     reason: str | None = None,
     result_summary: str | None = None,
     context_hash: str | None = None,
+    context_fingerprint: list | None = None,
     prev_chain_hash: str = "",
     journal=None,
 ) -> dict:
@@ -261,7 +280,10 @@ def make_action_receipt(
     standalone-adapter case.
 
     The tool's argument values are deliberately NOT stored — only a truncated hash of the
-    context — because arguments can carry secrets and a receipt is a long-lived record.
+    context, plus per-argument hashes (see ``context_fingerprint``) — because arguments can
+    carry secrets and a receipt is a long-lived record. The per-argument form is what lets a
+    verifier join this call to the model proposal that named it while the values stay off
+    the record.
     """
     ts = time.time()
     timestamp = (
@@ -287,6 +309,10 @@ def make_action_receipt(
         "context_hash": context_hash,
         "canonical_version": "1.0",
     }
+    if context_fingerprint:
+        # Only when there are arguments: a row without them stays byte-identical to what
+        # earlier versions wrote, so older ledgers still replay.
+        receipt["context_fingerprint"] = context_fingerprint
     receipt_hash = hashlib.sha256(receipt_hash_bytes(receipt)).hexdigest()
     receipt["hash"] = receipt_hash
     receipt["chain_hash"] = hashlib.sha256((prev_chain_hash + receipt_hash).encode()).hexdigest()
