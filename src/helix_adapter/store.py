@@ -104,6 +104,13 @@ class SQLiteReceiptStore(ReceiptStore):
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA busy_timeout=5000")
+        # Explicit, not inherited. In WAL mode NORMAL(1) and OFF(0) are the values every
+        # throughput guide recommends, and measured on the block layer with ftrace they put
+        # *nothing* on the device before the seal returns: the row is committed to the page
+        # cache, not to the media. FULL(2) is what was measured to issue and wait for the
+        # flush. A ledger whose durability depends on a compiled-in default is one pragma
+        # away from being a log of intentions.
+        conn.execute("PRAGMA synchronous=FULL")
         return conn
 
     def _init_db(self) -> None:
