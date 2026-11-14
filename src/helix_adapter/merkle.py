@@ -61,6 +61,20 @@ class MerkleTree:
         self._roots.append(root)
         return root
 
+    def discard_last(self) -> None:
+        """Drop the most recent leaf.
+
+        For exactly one purpose: a seal appends its leaf, then discovers the position it
+        wrote to belongs to another writer, and has to undo the append before catching up
+        with the ledger. Without this the tree ends up one leaf ahead of the store and every
+        later position it computes is wrong. There is no general remove: the tree is
+        append-only everywhere else.
+        """
+        if not self._leaves:
+            raise IndexError("cannot discard from an empty tree")
+        self._leaves.pop()
+        self._roots.pop()
+
     # ------------------------------------------------------------------ #
     # Accessors
     # ------------------------------------------------------------------ #
