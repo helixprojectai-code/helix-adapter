@@ -18,8 +18,10 @@ What is asserted:
 """
 
 import json
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -30,6 +32,36 @@ from helix_adapter.store import SQLiteReceiptStore
 
 SERVER = Path(__file__).resolve().parents[1] / "integrations" / "goose_mcp.py"
 SRC = Path(__file__).resolve().parents[1] / "src"
+POLICY_DIR = SRC / "helix_adapter" / "cedar" / "policies"
+
+
+def armed_policy_hash() -> str:
+    """The hash of the shipped tool policy — what every sealed row should carry."""
+    from helix_adapter.cedar.policy import CedarPolicy
+
+    return CedarPolicy(
+        policy_file=POLICY_DIR / "helix-tools.cedar",
+        schema_file=POLICY_DIR / "helix-tools.schema",
+    ).policy_hash
+
+
+@pytest.fixture
+def plane_sandbox():
+    """A sandbox outside the Hermes home, because the armed policy refuses writes under it.
+
+    pytest's `tmp_path` lives under `~/.hermes` on this host, and the policy forbids writes there
+    — correctly: that tree holds the agent's own configuration, skills and cron entries, and a
+    plane that can rewrite its own governance is not governed by it.
+    """
+    # dir="/tmp" explicitly: TMPDIR points into ~/.hermes here, and the whole point is to be
+    # outside the tree the policy protects.
+    root = Path(tempfile.mkdtemp(prefix="helix-plane-", dir="/tmp"))
+    sandbox = root / ".helix" / "sandbox"
+    sandbox.mkdir(parents=True)
+    try:
+        yield sandbox
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
 
 
 def speak(ledger: Path, sandbox: Path, requests: list[dict], timeout: int = 30) -> list[dict]:
@@ -94,10 +126,9 @@ def rows(ledger: Path) -> list[dict]:
     return store.get_session("goose-test")
 
 
-def test_the_handshake_lists_the_sealed_tools(tmp_path):
+def test_the_handshake_lists_the_sealed_tools(tmp_path, plane_sandbox):
     ledger = tmp_path / "ledger.db"
-    sandbox = tmp_path / "sandbox"
-    sandbox.mkdir()
+    sandbox = plane_sandbox
 
     responses = speak(
         ledger,
@@ -117,10 +148,9 @@ def test_the_handshake_lists_the_sealed_tools(tmp_path):
         assert tool["inputSchema"]["type"] == "object"
 
 
-def test_a_tool_call_executes_and_is_sealed_twice(tmp_path):
+def test_a_tool_call_executes_and_is_sealed_twice(tmp_path, plane_sandbox):
     ledger = tmp_path / "ledger.db"
-    sandbox = tmp_path / "sandbox"
-    sandbox.mkdir()
+    sandbox = plane_sandbox
 
     responses = speak(
         ledger,
@@ -147,8 +177,8 @@ def test_a_tool_call_executes_and_is_sealed_twice(tmp_path):
     assert [row["verdict"] for row in sealed] == ["proposed", "executed"]
     assert sealed[0]["action_id"] == sealed[1]["action_id"], "intent and outcome must pair by id"
     assert (
-        sealed[0]["policy_hash"] is None
-    ), "no policy is armed here, and the null is the record that says so"
+        sealed[0]["policy_hash"] == armed_policy_hash()
+    ), "the record must name the policy the action was gated by"
     assert verify_chain(sealed), "the ledger the server wrote must replay"
 
     report = check_ledger(SQLiteReceiptStore(str(ledger)))
@@ -156,10 +186,9 @@ def test_a_tool_call_executes_and_is_sealed_twice(tmp_path):
     assert report["sessions"][0]["merkle_ok"] is True
 
 
-def test_a_write_lands_inside_the_sandbox_and_is_sealed(tmp_path):
+def test_a_write_lands_inside_the_sandbox_and_is_sealed(tmp_path, plane_sandbox):
     ledger = tmp_path / "ledger.db"
-    sandbox = tmp_path / "sandbox"
-    sandbox.mkdir()
+    sandbox = plane_sandbox
 
     responses = speak(
         ledger,
@@ -182,11 +211,10 @@ def test_a_write_lands_inside_the_sandbox_and_is_sealed(tmp_path):
     assert [row["verdict"] for row in rows(ledger)] == ["proposed", "executed"]
 
 
-def test_a_refused_action_is_recorded_as_a_refusal(tmp_path):
+def test_a_refused_action_is_recorded_as_a_refusal(tmp_path, plane_sandbox):
     """A write outside the sandbox must exist in the ledger as refused, not as an absence."""
     ledger = tmp_path / "ledger.db"
-    sandbox = tmp_path / "sandbox"
-    sandbox.mkdir()
+    sandbox = plane_sandbox
 
     responses = speak(
         ledger,
@@ -209,17 +237,23 @@ def test_a_refused_action_is_recorded_as_a_refusal(tmp_path):
 
     sealed = rows(ledger)
     assert [row["leaf_type"] for row in sealed] == ["action_intent", "action_outcome"]
-    # A guard refusal is a decision, not a malfunction: `denied`, so a reader can tell it apart
-    # from a tool that broke.
+    # A refusal is a decision, not a malfunction: `denied`, so a reader can tell it apart from a
+    # tool that broke.
     assert sealed[-1]["verdict"] == "denied"
-    assert "/etc/passwd" in (sealed[-1]["reason"] or ""), "the record should name what was refused"
-    assert "refused by tool guard" in (sealed[-1]["reason"] or "")
+    reason = sealed[-1]["reason"] or ""
+    assert "/etc/passwd" in reason, "the record should name what was refused"
+    # And it should say who refused: the policy, before the tool ever ran. The tool's own guard
+    # is still there as defence in depth, but the authority is the policy, so a reader can see
+    # which rule produced the decision without having to know the tool's source.
+    assert (
+        "Cedar policy" in reason
+    ), f"the denial should name the policy, not just a guard: {reason}"
+    assert sealed[-1]["policy_hash"] == armed_policy_hash()
 
 
-def test_an_unknown_tool_is_a_protocol_error_and_writes_nothing(tmp_path):
+def test_an_unknown_tool_is_a_protocol_error_and_writes_nothing(tmp_path, plane_sandbox):
     ledger = tmp_path / "ledger.db"
-    sandbox = tmp_path / "sandbox"
-    sandbox.mkdir()
+    sandbox = plane_sandbox
 
     responses = speak(
         ledger,
@@ -239,11 +273,10 @@ def test_an_unknown_tool_is_a_protocol_error_and_writes_nothing(tmp_path):
     assert rows(ledger) == [], "a call that never reached a tool must not fabricate a ledger entry"
 
 
-def test_the_ledger_survives_the_server_exiting(tmp_path):
+def test_the_ledger_survives_the_server_exiting(tmp_path, plane_sandbox):
     """Each call is a fresh process; the journal must rebuild from what is already stored."""
     ledger = tmp_path / "ledger.db"
-    sandbox = tmp_path / "sandbox"
-    sandbox.mkdir()
+    sandbox = plane_sandbox
 
     request = {
         "jsonrpc": "2.0",
@@ -260,11 +293,10 @@ def test_the_ledger_survives_the_server_exiting(tmp_path):
     assert check_ledger(SQLiteReceiptStore(str(ledger)))["sessions"][0]["merkle_ok"] is True
 
 
-def test_the_server_reports_its_ledger_location(tmp_path):
+def test_the_server_reports_its_ledger_location(tmp_path, plane_sandbox):
     """Operators need to know which file to point the health check at."""
     ledger = tmp_path / "ledger.db"
-    sandbox = tmp_path / "sandbox"
-    sandbox.mkdir()
+    sandbox = plane_sandbox
 
     responses = speak(ledger, sandbox, [])
     instructions = by_id(responses, "init")["result"].get("instructions", "")
@@ -275,8 +307,7 @@ def test_the_server_reports_its_ledger_location(tmp_path):
 def test_a_destructive_command_is_refused_by_default(tmp_path, command):
     """Policy v1 is an allowlist. Anything not visibly read-only is refused and recorded."""
     ledger = tmp_path / "ledger.db"
-    sandbox = tmp_path / "sandbox"
-    sandbox.mkdir()
+    sandbox = plane_sandbox
 
     responses = speak(
         ledger,
@@ -298,15 +329,14 @@ def test_a_destructive_command_is_refused_by_default(tmp_path, command):
     ], "a command outside the allowlist is a guard refusal, not a fault"
 
 
-def test_a_tool_that_breaks_is_sealed_as_failed_not_denied(tmp_path):
+def test_a_tool_that_breaks_is_sealed_as_failed_not_denied(tmp_path, plane_sandbox):
     """A fault and a refusal must not read the same in the ledger.
 
     Writing over a directory is not something the guard blocks — the guard allows the path
     and the filesystem refuses it. That is a malfunction, and it seals as `failed`.
     """
     ledger = tmp_path / "ledger.db"
-    sandbox = tmp_path / "sandbox"
-    sandbox.mkdir()
+    sandbox = plane_sandbox
     (sandbox / "adir").mkdir()
 
     responses = speak(

@@ -1,0 +1,25 @@
+// Schema for the action plane's two tools. Separate from helix.schema on purpose: that one
+// describes the generic dual-gate vocabulary, this one describes what goose can actually reach.
+
+namespace Helix {
+    entity Agent;
+    entity Environment;
+
+    action "helix_run_command" appliesTo {
+        principal: [Agent],
+        resource: [Environment],
+        context: {
+            command: String,
+            timeout?: Long
+        }
+    };
+
+    action "helix_write_file" appliesTo {
+        principal: [Agent],
+        resource: [Environment],
+        context: {
+            path: String,
+            bytes?: Long
+        }
+    };
+}

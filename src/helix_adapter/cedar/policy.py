@@ -24,6 +24,7 @@ from typing import Any, Dict, Optional, Tuple
 HERE = Path(__file__).parent
 DEFAULT_POLICY = HERE / "policies" / "helix.policy"
 DEFAULT_SCHEMA = HERE / "policies" / "helix.schema"
+DEFAULT_POLICY_DIR = HERE / "policies"
 
 
 # =============================================================================

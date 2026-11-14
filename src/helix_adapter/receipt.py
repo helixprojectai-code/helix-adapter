@@ -9,6 +9,7 @@ import hashlib
 import json
 import time
 import unicodedata
+import uuid
 
 from .markers import validate_response
 
@@ -203,7 +204,11 @@ def make_receipt(
     )
     compliance = validate_response(assistant_response)
     receipt = {
-        "exchange_id": hashlib.sha256((payload + str(ts)).encode()).hexdigest()[:16],
+        # Same reasoning as action receipts: `payload + ts` collides for two identical prompts
+        # answered in the same clock tick, and an in-place overwrite looks like nothing at all.
+        "exchange_id": hashlib.sha256((payload + str(ts) + uuid.uuid4().hex).encode()).hexdigest()[
+            :16
+        ],
         "timestamp": timestamp,
         "model": model,
         "constitutional_prompt": constitutional_prompt,
@@ -291,9 +296,15 @@ def make_action_receipt(
         + f".{int((ts % 1) * 1_000_000_000):09d}Z"
     )
     receipt = {
-        "exchange_id": hashlib.sha256(f"{session_id}|{turn}|{phase}|{ts}".encode()).hexdigest()[
-            :16
-        ],
+        # The attempt, not the moment. `session|turn|phase|ts` is not a unique key: `turn` is
+        # allocated per process, so two processes sealing their first intent in the same clock
+        # tick produce the same tuple — and the store's upsert then overwrites one action's row
+        # with the other's, which is a lost receipt that nothing reports. A fresh uuid makes the
+        # id unique by construction; it is generated once, so re-saving the same dict stays
+        # idempotent.
+        "exchange_id": hashlib.sha256(
+            f"{session_id}|{turn}|{phase}|{ts}|{action_id}|{uuid.uuid4().hex}".encode()
+        ).hexdigest()[:16],
         "session_id": session_id,
         "turn": turn,
         "timestamp": timestamp,

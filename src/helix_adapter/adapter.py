@@ -100,6 +100,23 @@ class ToolRefused(Exception):
     """
 
 
+def _describe_call(name: str, context: Optional[dict]) -> str:
+    """One line naming the request a policy refused.
+
+    A bare policy id in a refusal is unreadable a week later: `p4` says which rule fired and
+    nothing about what was attempted. The path or command is what a human needs from the record.
+    """
+    if not context:
+        return name
+    parts = []
+    for key in ("path", "command"):
+        value = context.get(key)
+        if isinstance(value, str):
+            text = " ".join(value.split())
+            parts.append(f"{key}={text[:120]}{'…' if len(text) > 120 else ''}")
+    return f"{name} " + " ".join(parts) if parts else name
+
+
 class HelixAdapter:
     """
     Constitutional wrapper for any AI model with optional Cedar action gating.
@@ -309,12 +326,21 @@ class HelixAdapter:
     # Tool Registration & Execution (Cedar Gate)
     # ------------------------------------------------------------------ #
 
-    def register_tool(self, name: str):
+    def register_tool(
+        self,
+        name: str,
+        context_fn: Optional[Callable[[dict], dict]] = None,
+    ):
         """
         Decorator to register a tool with automatic Cedar gating.
 
         When a CedarPolicy is configured, the tool is wrapped with
         PreToolUseHook and PostToolUseHook.
+
+        `context_fn` maps the call's keyword arguments to the context the policy is asked
+        about. Pass one whenever the arguments are not what the policy needs to see: a tool
+        that resolves a relative path against its own root must hand the policy the resolved
+        path, or the policy is deciding about a string that never reaches the filesystem.
         """
 
         def decorator(func: Callable):
@@ -327,7 +353,7 @@ class HelixAdapter:
                         "principal": 'Helix::Agent::"default"',
                         "action": f'Helix::Action::"{name}"',
                         "resource": 'Helix::Environment::"default"',
-                        "context": kwargs,
+                        "context": context_fn(kwargs) if context_fn else kwargs,
                     }
 
                     action = {
@@ -355,6 +381,7 @@ class HelixAdapter:
                     # Pre-execution check
                     allowed, reason, decision = self._pre_tool_hook.run(tool_call)
                     if not allowed:
+                        reason = f"{reason} [{_describe_call(name, tool_call['context'])}]"
                         self._seal_action(
                             phase="outcome",
                             verdict="denied",
@@ -362,7 +389,9 @@ class HelixAdapter:
                             action_id=action_id,
                             tool_call=tool_call,
                             decision=decision,
-                            reason=reason,
+                            # The record has to be readable without the source: which policy
+                            # refused, and what it refused.
+                            reason=f"denied by Cedar policy: {reason}",
                         )
                         raise HelixSecurityViolation(
                             f"Tool '{name}' denied by Cedar policy: {reason}",

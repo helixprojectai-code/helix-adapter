@@ -84,11 +84,16 @@ def test_two_processes_sharing_a_session_do_not_fork_the_chain(tmp_path):
 
     # Same session id from both processes: the case the in-process lock cannot see.
     with ThreadPoolExecutor(max_workers=4) as pool:
-        list(pool.map(lambda _: drive(ledger, sandbox, "goose-race", 10), range(4)))
+        transcripts = list(pool.map(lambda _: drive(ledger, sandbox, "goose-race", 10), range(4)))
 
     store = SQLiteReceiptStore(str(ledger))
     sealed = store.get_session("goose-race")
-    assert len(sealed) == 80, f"expected 40 calls to leave 80 rows, got {len(sealed)}"
+    # The transcripts ride in the assertion: a lost leaf is a durability fault, and the reason a
+    # process gave up is the only thing that says which one.
+    assert len(sealed) == 80, (
+        f"expected 40 calls to leave 80 rows, got {len(sealed)}; "
+        f"transcripts: {[t.strip()[-600:] for t in transcripts if t.strip()]}"
+    )
 
     seqs = [row["seq"] for row in sealed]
     assert seqs == list(range(80)), f"sequence is not gapless — forked or lost rows: {seqs}"

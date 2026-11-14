@@ -209,19 +209,18 @@ class SQLiteReceiptStore(ReceiptStore):
             raise ValueError(f"Tamper-evident verification failed for receipt {exchange_id}")
         with self._conn() as conn:
             try:
-                # ON CONFLICT(exchange_id) keeps a re-save of the same receipt idempotent,
-                # while a clash on position (idx_session_seq) still raises — INSERT OR
-                # REPLACE would have silently deleted the row that got there first.
+                # DO NOTHING, not DO UPDATE: a re-save of the *same* receipt is idempotent, but
+                # a different receipt must never be able to take over this row. DO UPDATE moved
+                # the row to the incoming seq and rewrote its payload, which is how a second
+                # action's intent quietly replaced the first's while both processes saw success.
+                # A clash on position still raises LedgerConflict, so the journal retries at the
+                # next free position instead of overwriting.
                 conn.execute(
                     """INSERT INTO receipts
                        (exchange_id, session_id, turn, seq, timestamp, drift_score,
                         drift_tier, hash, chain_hash, payload)
                        VALUES (?,?,?,?,?,?,?,?,?,?)
-                       ON CONFLICT(exchange_id) DO UPDATE SET
-                         turn=excluded.turn, seq=excluded.seq,
-                         timestamp=excluded.timestamp, drift_score=excluded.drift_score,
-                         drift_tier=excluded.drift_tier, hash=excluded.hash,
-                         chain_hash=excluded.chain_hash, payload=excluded.payload""",
+                       ON CONFLICT(exchange_id) DO NOTHING""",
                     (
                         receipt["exchange_id"],
                         receipt["session_id"],

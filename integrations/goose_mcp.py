@@ -144,15 +144,40 @@ def run_command(command: str, timeout: int = 30) -> str:
     return output
 
 
+def resolve_write_path(path: str) -> Path:
+    """Where a write will actually land: absolute paths as given, others under the sandbox."""
+    target = Path(path).expanduser()
+    return (target if target.is_absolute() else SANDBOX / target).resolve()
+
+
 def write_file(path: str, content: str) -> str:
     """Write inside the sandbox. Sealed by the adapter around this function."""
-    target = Path(path).expanduser()
-    resolved = (target if target.is_absolute() else SANDBOX / target).resolve()
+    resolved = resolve_write_path(path)
     if not resolved.is_relative_to(SANDBOX):
         _fail(f"refusing to write outside the sandbox: {path} (sandbox is {SANDBOX})")
     resolved.parent.mkdir(parents=True, exist_ok=True)
     resolved.write_text(content)
     return f"wrote {len(content)} bytes to {resolved}"
+
+
+def command_context(kwargs: dict) -> dict:
+    """What the policy is asked about a command: the line as it will run."""
+    context = {"command": str(kwargs.get("command", ""))}
+    if kwargs.get("timeout") is not None:
+        context["timeout"] = int(kwargs["timeout"])
+    return context
+
+
+def write_context(kwargs: dict) -> dict:
+    """What the policy is asked about a write: the *resolved* path, and a size.
+
+    The resolved path rather than the argument, because a relative path is joined to the sandbox
+    before anything is opened — a policy shown `adir` is deciding about a string that never
+    reaches the filesystem. The size rather than the content because a decision does not need the
+    bytes, and the ledger fingerprints every context value it is given.
+    """
+    content = kwargs.get("content") or ""
+    return {"path": str(resolve_write_path(kwargs.get("path", ""))), "bytes": len(content.encode())}
 
 
 TOOLS = [
@@ -194,6 +219,39 @@ SANDBOX = Path(os.environ.get("HELIX_MCP_SANDBOX") or _HOME / ".helix" / "sandbo
 SESSION_ID = os.environ.get("HELIX_MCP_SESSION") or "goose"
 
 
+def build_policy():
+    """Load the Cedar policy that governs these tools.
+
+    Gated by default, because a plane that can execute and is *not* governed is the arrangement
+    this exists to remove — `HELIX_MCP_GATE=off` is available and has to be said out loud, and it
+    seals nothing about a decision it did not make. A missing `cedar` binding is a hard failure
+    rather than a quiet downgrade: a governor that disables itself when a dependency is absent is
+    worse than none, because every row would still claim to have been gated.
+    """
+    if (os.environ.get("HELIX_MCP_GATE") or "on").lower() in ("off", "0", "no", "false"):
+        return None
+
+    from helix_adapter.cedar.policy import DEFAULT_POLICY_DIR, CedarPolicy
+
+    policy_file = Path(
+        os.environ.get("HELIX_MCP_POLICY") or DEFAULT_POLICY_DIR / "helix-tools.cedar"
+    )
+    schema_file = Path(
+        os.environ.get("HELIX_MCP_SCHEMA") or DEFAULT_POLICY_DIR / "helix-tools.schema"
+    )
+    for path in (policy_file, schema_file):
+        if not path.exists():
+            raise SystemExit(f"action plane: policy file missing: {path}")
+
+    policy = CedarPolicy(policy_file=policy_file, schema_file=schema_file, strict=True)
+    if not policy.is_available:
+        raise SystemExit(
+            f"action plane: cedar unavailable ({policy._validation_error}); refusing to run "
+            "ungated. Install cedar-py, or set HELIX_MCP_GATE=off to record an ungated plane."
+        )
+    return policy
+
+
 def build_adapter():
     """Bind the action plane to the session's ledger, once per process."""
     Path(LEDGER_PATH).parent.mkdir(parents=True, exist_ok=True)
@@ -205,9 +263,14 @@ def build_adapter():
         store=store,
         session_id=SESSION_ID,
     )
-    adapter = HelixAdapter(model_fn=lambda messages: "", model_name="goose", session=session)
-    adapter.register_tool("helix_run_command")(run_command)
-    adapter.register_tool("helix_write_file")(write_file)
+    adapter = HelixAdapter(
+        model_fn=lambda messages: "",
+        model_name="goose",
+        session=session,
+        cedar_policy=build_policy(),
+    )
+    adapter.register_tool("helix_run_command", context_fn=command_context)(run_command)
+    adapter.register_tool("helix_write_file", context_fn=write_context)(write_file)
     return adapter
 
 
