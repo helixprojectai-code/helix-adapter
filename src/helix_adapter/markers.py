@@ -301,8 +301,11 @@ _ATTRIBUTION = re.compile(
     re.IGNORECASE,
 )
 
+#: Markers arrive decorated: `**[FACT]**` in live traffic, a glyph plus brackets in the older
+#: style, plain in the prompt's own example. Anchoring on a bare `[FACT]` parsed the deployed
+#: response as having no marker at all, which reads exactly like a clean answer.
 _MARKER_LINE = re.compile(
-    r"^\s*(?:\u2705\s*)?\[(FACT|REASONED|HYPOTHESIS|UNCERTAIN|CONCLUSION)\]", re.IGNORECASE
+    r"^\s*(?:[^\w\[]\s*){0,3}\[(FACT|REASONED|HYPOTHESIS|UNCERTAIN|CONCLUSION)\]", re.IGNORECASE
 )
 
 
@@ -322,8 +325,10 @@ def _fact_blocks(text: str) -> list[str]:
             if collecting and body:
                 blocks.append(" ".join(body))
             collecting = match.group(1).upper() == "FACT"
-            body = [line[match.end() :].strip()] if collecting else []
-            body = [part for part in body if part]
+            # `**[FACT]**` leaves the closing emphasis behind; treating it as body text closes the
+            # block at the next blank line and the claim is never read.
+            rest = line[match.end() :].strip().strip("*_ ").strip() if collecting else ""
+            body = [rest] if rest else []
             continue
         if not collecting:
             continue

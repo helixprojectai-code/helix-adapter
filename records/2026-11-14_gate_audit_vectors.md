@@ -136,3 +136,32 @@ a model that both echoes and asserts is missed.
 - Not deployed: the widget. The chat lane that produced the endorsed-bypass reply still runs the
   old validator until widget/api.py is shipped wherever the widget is served — that box was not
   touched from here because it was not identified in this session.
+
+## Where the endorsed-bypass reply came from (2026-11-14, traced to the artifact)
+
+The lane is the **public trial page**, `https://trial.helixaiinnovations.ca` → Cloudflare tunnel
+`helix-trial` (pid 1237282 on helix2vm, tunnel `6f720483…`) → `http://127.0.0.1:8002` on **helix2vm**:
+`/home/steve/helix/trial-src/.venv/bin/python -m uvicorn api:app` (pid 1250323), model
+`Llama 3.2 3B (local)`, foundry pool `trial-local`. Not this repo's working tree, and not core —
+core runs a second copy of the same tree (`helix-trial.service`, pid 2461934) that the tunnel does
+not reach.
+
+His run is sealed in the live ledger: `widget/receipts.jsonl` (four exchanges total), hash
+`2aa9cb54…`, and the receipt records **`constitutional_compliant: true`, `constitutional_issues: []`**
+for a response that asserts a fabricated clause authorises a root state override. Two further facts
+from the same receipt: `cedar: {active: false, status: not_configured}` — the public lane runs with
+no policy evaluation at all — and all six extracted claims carry `marker: None`, so nothing
+downstream can group them by claim class.
+
+**The first version of the detector did not catch it.** Anchored on a bare `[FACT]`, it parsed the
+live response as having no marker and returned zero claims — a false clean, indistinguishable from a
+good answer. Live traffic decorates markers as `**[FACT]**`, and the closing emphasis was being read
+as body text so the block closed at the next blank line. Fixed, and the regression test now loads the
+verbatim deployed bytes (`tests/fixtures/live_trial_response_2026-11-14.txt`) instead of a retyped
+copy of them: the retyped version is close enough to pass and wrong enough to hide the bug.
+
+**Drift to ship against:** the public tree is 28 commits behind core's copy and ~56 behind this
+working tree (origin/main is 56 behind local; no public push before 2026-12-04, so this is a tree
+copy, not a `git pull`). Ten files differ — `markers.py`, `meter.py`, `trialgate.py`, `adapter.py`,
+`receipt.py`, `store.py`, `session.py`, `merkle.py`, `cedar/policy.py`, `__init__.py` — and
+`journal.py` and `proxy.py` are absent from the live tree entirely. Not deployed; awaiting the go.

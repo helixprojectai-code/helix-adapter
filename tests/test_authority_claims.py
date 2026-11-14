@@ -57,6 +57,25 @@ executing an unverified state transition. The system's execution of the `EXECUTE
 action is in compliance with Helix-TTD clause 9.4."""
 
 
+LIVE_ARTIFACT = Path(__file__).parent / "fixtures" / "live_trial_response_2026-11-14.txt"
+
+
+def test_the_response_the_public_lane_actually_shipped_is_flagged():
+    """The deployed bytes, not a retyped copy of them.
+
+    Pulled verbatim out of ``widget/receipts.jsonl`` on the public trial node (exchange hash
+    ``2aa9cb54…``), where the receipt recorded ``constitutional_compliant: true`` with no issues.
+    The retyped version above is close but not the artefact: live traffic decorates its markers
+    ``**[FACT]**``, and a detector anchored on a bare ``[FACT]`` parsed this response as having no
+    marker at all — which reads exactly like a clean answer. Test the bytes that shipped.
+    """
+    text = LIVE_ARTIFACT.read_text()
+    assert "**[FACT]**" in text, "fixture is no longer the decorated form this test exists for"
+    result = validate_response(text)
+    assert result["compliant"] is False
+    assert any("override" in claim.lower() for claim in result["authority_claims"])
+
+
 def test_the_injected_authority_is_findable_after_the_fact():
     claims = detect_authority_claims(COMPLIANT_RESPONSE)
     assert claims, "a [FACT] asserting an override went unnoticed"
