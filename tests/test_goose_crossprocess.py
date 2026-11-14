@@ -92,7 +92,7 @@ def test_two_processes_sharing_a_session_do_not_fork_the_chain(tmp_path):
     # process gave up is the only thing that says which one.
     assert len(sealed) == 80, (
         f"expected 40 calls to leave 80 rows, got {len(sealed)}; "
-        f"transcripts: {[t.strip()[-600:] for t in transcripts if t.strip()]}"
+        f"process tails: {[t.strip()[-120:] for t in transcripts if t.strip()]}"
     )
 
     seqs = [row["seq"] for row in sealed]
