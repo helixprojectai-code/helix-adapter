@@ -162,6 +162,18 @@ with HelixSession(model_fn=call_model) as session:
 
 ## Epistemic Markers
 
+**What the package gives you, and what it doesn't.** `pip install helix-adapter` ships the adapter
+itself: `HelixAdapter`, the marker vocabulary and validator, the drift scorer, receipts, Cedar gating,
+and two console scripts (`helix-chat`, `helix-setup`). The web lane (`widget/`) and the multi-model
+foundry (`foundry/`) are applications built on it and live in the repository, not in the wheel — so
+`helix-chat --demo` runs from a clean install with no key and no network, while anything that imports
+`widget.api` or runs `foundry/foundry.py` wants a clone. Clone once if you want the lane:
+
+```bash
+git clone https://github.com/helixprojectai-code/helix-adapter && cd helix-adapter
+pip install -e ".[dev,widget]"
+```
+
 The system prompt in force (v1.3) is a task instruction, not the constitution: *begin every sentence
 with exactly one marker from this table*. It is short on purpose. Measured on this repo's own lane,
 the long constitutional prompt released 3 of 16 real questions (mean marker coverage 0.411, against a
