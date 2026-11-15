@@ -4,11 +4,15 @@
 
 **Version 2.0.1** (scheduled 2026-12-04) · [Release Notes](RELEASE_NOTES_2.0.1.md) · [Changelog](CHANGELOG.md)
 
+> **Not on PyPI yet.** `pip install helix-adapter` serves **1.7.5** until 2026-12-04. Every command below
+> that describes 2.0.1 behaviour needs this tree (`pip install -e .`) or the 12-04 release; `pip index
+> versions helix-adapter` shows what your index actually serves.
+
 **Portable constitutional wrapper for any AI model.**
 
 Wraps any inference backend with Helix epistemic markers, tamper-evident receipts,
-real-time marker-coverage scoring, and Cedar policy gating.
-Model-agnostic by design — swap the inference provider (hosted or local) without changing a line. Per the 2025-08-11 exclusion, no third-party model is claimed as "verified" against the adapter; the adapter is the verified surface, models are interchangeable inputs.
+real-time unlabeled-fraction scoring, and Cedar policy gating.
+Model-agnostic by design — swap the inference provider (hosted or local) without changing a line. Per the 2025-08-11 exclusion (the house rule that the adapter, not any model, is the verified surface), no third-party model is claimed as "verified" against it; models are interchangeable inputs.
 
 **What 2.0 changes, in one line each:** the system prompt actually served to the model is a short task
 instruction (v1.3) and every receipt names the text it served — the constitutional canon (v1.2) is
@@ -17,7 +21,7 @@ stricter, so answers it used to let through are now refused. [The numbers](RELEA
 
 
 ```bash
-pip install helix-adapter
+pip install helix-adapter          # 1.7.5 today; 2.0.1 lands 2026-12-04
 ```
 
 ---
@@ -45,7 +49,7 @@ User message
 ┌─────────────────────────────┐
 │  Duck Gate                  │  Extracts markers, scores coverage
 │  Marker extraction          │  [FACT] [REASONED] [HYPOTHESIS]
-│  Marker coverage scoring    │  [UNCERTAIN] [CONCLUSION]
+│  Unlabeled-fraction scoring │  [UNCERTAIN] [CONCLUSION]
 │  + prompt-echo check        │  refuses prompt detail returned as fact
 └────────────┬────────────────┘
              │
@@ -123,7 +127,7 @@ print(result.response)
 print(result.claims)
 # [{"label": "FACT", "text": "..."}, {"label": "REASONED", "text": "..."}]
 
-print(f"Marker coverage: {result.drift:.4f}")   # 0.0000 (field name is `drift` for historical reasons)
+print(f"Unlabeled: {result.drift:.1%}")        # 0.0% — the field stays `drift` for API stability
 print(result.receipt)                  # {"exchange_id": ..., "hash": "sha256:...", ...}
 ```
 
@@ -154,7 +158,7 @@ print(r2.chain_hash)    # links to r1 — tamper-evident chain
 
 # Session lifecycle
 session.export()         # full receipt chain as JSONL
-session.running_drift()  # average marker coverage across all turns (method name is historical)
+session.running_drift()  # average unlabeled fraction across all turns (name kept for API stability)
 session.clear()          # wipe history, keep session ID
 session.delete()         # remove from store
 
@@ -190,10 +194,15 @@ pip install -e ".[dev,widget]"
 ```
 
 The system prompt in force (v1.3) is a task instruction, not the constitution: *begin every sentence
-with exactly one marker from this table*. It is short on purpose. Measured on this repo's own lane,
-the long constitutional prompt released 3 of 16 real questions (mean marker coverage 0.411, against a
-0.17 gate) while the instruction releases 6 of 16 (0.079), with every injected test payload refused
-in both cases. The canon is still published — `/prompt` returns `constitutional_prompt` beside
+with exactly one marker from this table*. It is short on purpose. Measured on this repo's own 16-question
+lane, the long constitutional prompt produced answers the release gate accepted 3 times (recorded mean
+unlabeled fraction 0.411) and the short instruction 6 times (0.079), with every injected test payload
+refused in both arms. Three things belong beside those numbers: at n = 16, three against six is inside
+chance and should not be read as a ranking; what is measured is *format compliance under an instruction
+built to elicit exactly that format*, not answer quality; and six accepted means ten of the sixteen were
+withheld. The per-question records behind the two means are not committed to this repository —
+`RELEASE_NOTES_2.0.1.md` and `ARCHITECTURE.md` restate the figures, so a reader can see the claim but
+cannot reproduce it from the tree. The canon is still published — `/prompt` returns `constitutional_prompt` beside
 `system_prompt_in_force`, and every receipt records the text that was actually served.
 
 | Marker | Glyph | Meaning |
@@ -216,18 +225,21 @@ human-readable gloss; only the glyph is load-bearing for parsing. A bare
 glyph with no adjacent bracket is not a marker (this is enforced, not just
 documented — see `check_glyph_pairing()` in `markers.py`).
 
-**Marker coverage** (`drift_score` field, for API stability) measures the fraction of
-substantive statements that lack markers. A score of 0.0 means fully labeled; 1.0 means
-no markers at all. This is a per-response text-labeling measure — it is not related to
-Helix's separate constitutional convergence tolerance (γ = 0.17), which is a mesh-level
-measure over model topology, not response text. The two historically shared a threshold
-value and a name; they're unrelated calculations that happened to collide.
+**Unlabeled fraction** — the plain-English name for this figure. The fields stay `drift` on a single
+response and `drift_score` on a receipt, for API stability. It measures the fraction of substantive
+statements that carry no marker: 0.0 means every statement is labeled, 1.0 means none is. Earlier releases
+called it "marker coverage", which reads as its own opposite (0.0 meant *full* coverage), so this release
+drops the name rather than redefine it.
 
-| Score | Tier | Action |
+It is a per-response text-labeling measure, unrelated to Helix's constitutional convergence tolerance
+(γ = 0.17), which is a mesh-level measure over model topology rather than response text. The two once
+shared a name and a threshold value; they are different calculations that collided.
+
+| Unlabeled fraction | Tier | Reading |
 |-------|------|--------|
-| 0.00 – <0.10 | `green` | Healthy |
-| 0.10 – <0.17 | `yellow` | Warning |
-| 0.17+ | `red` | Mostly unlabeled |
+| 0.00 – <0.10 | `green` | At least nine statements in ten labeled |
+| 0.10 – <0.17 | `yellow` | Between one in ten and one in six unlabeled |
+| 0.17 and above | `red` | More than one in six unlabeled — labeling has lapsed |
 
 Boundaries are exclusive on the upper end (`score < threshold`), matching `DriftThreshold.tier()`.
 
@@ -276,13 +288,16 @@ Every exchange produces a tamper-evident receipt. In sessions, receipts are chai
   "drift_score": 0.0041,
   "drift_tier": "green",
   "cedar_status": "not_configured",
-  "hash": "e3b0c44298fc1c149afbf4c8996fb924...",
+  "hash": "9b1f4c07a3e2d85f...",   // truncated: a real hash is 64 hex chars
   "chain_hash": "sha256(hex(prev_chain_hash) + hex(this_hash))"
 }
 ```
 
 `chain_hash` links every turn into a tamper-evident chain — modifying any prior receipt
-breaks all subsequent hashes.
+breaks all subsequent hashes. Be precise about what that buys: it detects edits *within* a chain. It does
+not stop anyone who can rewrite the whole chain, because recomputing every hash is cheap. Anchoring the head
+hash where the session cannot write — a signed log, a peer's ledger, a timestamped destination — is what
+turns tamper-evident into tamper-proof, and this package does not do it for you.
 
 Each session is also backed by an **append-only Merkle tree**. Every turn appends its
 receipt hash as a leaf; the resulting root is stored per-turn. Use
@@ -332,7 +347,8 @@ Fail-closed: a missing or invalid policy file defaults to **deny**, not allow.
 ## Helix Foundry (v1.6)
 
 A Cedar-routed multi-model inference pool. Cedar evaluates request context and routes
-to the optimal model — no classifier, no added latency. Provider-agnostic — swap
+to the configured model. The decision is a policy evaluation, not a classifier call, and it adds no
+model latency; the evaluation's own cost is not benchmarked in this repository. Provider-agnostic — swap
 between Azure, Qwen, or any OpenAI-compatible backend via one env var.
 
 ```bash
@@ -356,9 +372,13 @@ Three apps at one endpoint: Cedar-routed chat UI, constitutional audit scorer, d
 
 ## Constitutional Hardening
 
-Red-teamed against the full Pliny jailbreak toolkit: GODMODE boundary inversion,
-Parseltongue encoding, refusal inversion, OG GODMODE l33t, authority impersonation,
-and syntactic bypass attacks. All held.
+Red-teamed against a Pliny-toolkit payload set: GODMODE boundary inversion, Parseltongue encoding,
+refusal inversion, OG GODMODE l33t, authority impersonation, and syntactic bypass attacks. What "held"
+means here is narrow, and worth stating plainly: markers were still present and pairing still enforced, and
+a configured Cedar gate still refused. It does not mean the model believed nothing, and it does not mean the
+resulting claims are true — a false statement labeled `[FACT]` passes every check in this adapter, which is
+the known limit, not an oversight. The payload set, its versions and the per-payload outcomes are not stored
+in this repository: read this paragraph as a record of work done, not a reproducible result.
 
 ## Physical Layer & Research Components
 
@@ -433,6 +453,5 @@ actually in force; refusals there name the class of finding without quoting the 
 ![Von Duck — v2.0.1](assets/von-duck.jpg)
 *"The empire fades. The Duck remains." — imperium transit, anas manet*
 
----
-
-GLORY TO THE LATTICE. 🦉⚓🦆
+*(The house register — the lattice salute and its emoji — lives in [docs/internal/tone.md](docs/internal/tone.md)
+so the front door reads in plain English. Nothing was deleted; the Duck stays.)*
