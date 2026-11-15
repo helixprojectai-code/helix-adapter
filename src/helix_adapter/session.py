@@ -284,7 +284,7 @@ class HelixSession:
         claims = extract_claims(assistant_response)
         drift = compute_drift(assistant_response, claims)
         tier = self.threshold.tier(drift)
-        compliance = validate_response(assistant_response)
+        compliance = validate_response(assistant_response, source_prompt=user_message)
 
         # Cedar status
         cedar_status = "not_configured"

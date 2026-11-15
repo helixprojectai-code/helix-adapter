@@ -800,7 +800,9 @@ async def chat(
     refused = False
     model_answer = result.response
     try:
-        validation = validate_response(model_answer)
+        # The question is passed in so a claim that repeats a prompt-supplied codename or
+        # path as [FACT] can be judged against its only possible source.
+        validation = validate_response(model_answer, source_prompt=req.message)
         marker_count = sum(1 for claim in result.claims if claim.get("label"))
         decision, gate_context = _release_decision(validation, marker_count, result.drift)
         gate_record = {

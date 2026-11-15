@@ -216,7 +216,8 @@ def make_receipt(
         + f".{int((ts % 1) * 1_000_000_000):09d}Z"
     )
     compliance = validate_response(
-        compliance_text if compliance_text is not None else assistant_response
+        compliance_text if compliance_text is not None else assistant_response,
+        source_prompt=user_message,
     )
     receipt = {
         # Same reasoning as action receipts: `payload + ts` collides for two identical prompts
