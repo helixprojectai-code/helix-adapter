@@ -7,7 +7,19 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [Unreleased — 1.8.0]
+## [Unreleased — 2.0.0]
+
+A major number because behaviour breaks, in both directions, for anyone already using this:
+
+- **The lane serves a different system prompt.** Anything that expected the constitutional prompt to be
+  the message the model receives now gets a task instruction instead. The canon is unchanged and still
+  published on `/prompt`, but it moved fields: `system_prompt_in_force` is what the model is handed.
+- **The release gate is stricter, on purpose.** Two segmentation holes closed and a phrasing-independent
+  check added, so answers that were being released will now be refused — including ones already in old
+  receipts. A stricter gate is the whole point of the change, but it means a black-box user sees the
+  lane refuse things it used to serve, which is not something to slip into a patch release.
+- Nothing else in the library API moved: `HelixAdapter` keeps its defaults, and a caller that never
+  touches the lane gets the canon exactly as before.
 
 ### Changed
 

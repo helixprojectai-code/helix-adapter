@@ -48,7 +48,7 @@ How can we build a portable, model-agnostic wrapper that enforces epistemic disc
 By layering multiple independent enforcement mechanisms (constitutional prompt, out-of-band claim extraction, cryptographic receipts, and deterministic policy evaluation), we can achieve auditable governance that remains robust even if individual layers are compromised.
 
 **Scope:**
-This architecture document covers helix-adapter's design from v1.0 through v1.7.4, including single-turn (HelixAdapter), multi-turn (HelixSession), and dual-gate (Duck Gate + Cedar Gate) governance layers. Out of scope: Foundry's model routing policies and deployment-specific configuration.
+This architecture document covers helix-adapter's design from v1.0 through v2.0.0, including single-turn (HelixAdapter), multi-turn (HelixSession), and dual-gate (Duck Gate + Cedar Gate) governance layers. Out of scope: Foundry's model routing policies and deployment-specific configuration.
 
 ---
 
