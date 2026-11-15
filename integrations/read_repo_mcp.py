@@ -53,7 +53,7 @@ from helix_adapter.store import SQLiteReceiptStore  # noqa: E402
 
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_NAME = "read_repo"
-SERVER_VERSION = "2.0.0"
+SERVER_VERSION = "2.0.1"
 
 ROOT = Path(os.environ.get("HELIX_REPO_ROOT") or _HOME / "helix" / "repos").expanduser().resolve()
 LEDGER_PATH = os.environ.get("HELIX_LEDGER_DB") or str(_HOME / ".helix" / "ledger.db")
