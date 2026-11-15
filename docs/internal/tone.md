@@ -15,7 +15,7 @@ not rewritten to satisfy a present-day style rule.
 
 ## The Duck
 
-![Von Duck](../assets/von-duck.jpg)
+![Von Duck](../../assets/von-duck.jpg)
 
 > *"The empire fades. The Duck remains." — imperium transit, anas manet*
 
