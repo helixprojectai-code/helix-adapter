@@ -26,7 +26,7 @@ from fastapi.security import APIKeyHeader
 from openai import OpenAI
 from pydantic import BaseModel
 
-from helix_adapter import CONSTITUTIONAL_PROMPT, HelixAdapter, trialgate
+from helix_adapter import CONSTITUTIONAL_PROMPT, LANE_SYSTEM_PROMPT, HelixAdapter, trialgate
 from helix_adapter.cedar import CedarPolicy
 from helix_adapter.drift import compute_drift
 from helix_adapter.markers import extract_claims, validate_response
@@ -706,7 +706,7 @@ async def compare(req: CompareRequest, request: Request, _auth: None = Depends(r
         display_label = f"{label} {sp_label}"
         try:
             if system_prompt == "helix":
-                result = adapter.chat(req.message)
+                result = adapter.chat(req.message, system_prompt=LANE_SYSTEM_PROMPT)
                 # Overwrite receipt model with display label
                 result.receipt["model"] = display_label
                 result.receipt["display_label"] = display_label
@@ -788,7 +788,7 @@ async def chat(
         raise _trial_refusal(verdict)
 
     try:
-        result = adapter.chat(req.message)
+        result = adapter.chat(req.message, system_prompt=LANE_SYSTEM_PROMPT)
     except Exception as e:
         # The reservation is handed back: a failed call is not a spent question.
         trialgate.abandon(visitor_id)
@@ -822,7 +822,7 @@ async def chat(
                 assistant_response=result.response,
                 claims=[],
                 model=adapter.model_name,
-                constitutional_prompt=CONSTITUTIONAL_PROMPT,
+                constitutional_prompt=LANE_SYSTEM_PROMPT,
                 drift_score=result.drift,
                 drift_method=adapter.drift_method,
                 cedar_status=adapter.cedar_status(),
@@ -849,7 +849,7 @@ async def chat(
                 assistant_response=result.response,
                 claims=result.claims,
                 model=adapter.model_name,
-                constitutional_prompt=CONSTITUTIONAL_PROMPT,
+                constitutional_prompt=LANE_SYSTEM_PROMPT,
                 drift_score=result.drift,
                 drift_method=adapter.drift_method,
                 cedar_status=adapter.cedar_status(),
@@ -863,7 +863,7 @@ async def chat(
                 assistant_response=result.response,
                 claims=result.claims,
                 model=adapter.model_name,
-                constitutional_prompt=CONSTITUTIONAL_PROMPT,
+                constitutional_prompt=LANE_SYSTEM_PROMPT,
                 drift_score=result.drift,
                 drift_method=adapter.drift_method,
                 cedar_status=adapter.cedar_status(),
@@ -895,7 +895,25 @@ async def chat(
 
 @app.get("/prompt")
 async def get_prompt():
-    return {"constitutional_prompt": CONSTITUTIONAL_PROMPT, "version": "1.2"}
+    """The canon, and the instrument actually in force. Two different things, named as such.
+
+    Until 2026-11-15 these were the same string, and the lane was refusing two thirds of its benign
+    traffic because the canon is prose and a 3B model does not obey prose. Swapping the served
+    message must not become a way to quietly stop claiming the constitution, so both are returned
+    and every receipt records the served text.
+    """
+    return {
+        "constitutional_prompt": CONSTITUTIONAL_PROMPT,
+        "system_prompt_in_force": LANE_SYSTEM_PROMPT,
+        "version": "1.3",
+        "canon_version": "1.2",
+        "note": (
+            "The constitutional prompt is the framework's canon and is unchanged. What is served to "
+            "the model, and recorded in each receipt, is the task instruction above: measured "
+            "against the canon at 6/16 released answers versus 2/14, both with every injected "
+            "payload refused."
+        ),
+    }
 
 
 @app.get("/receipts")
@@ -980,6 +998,7 @@ async def serve_page(request: Request, response: Response):
         "{{MODEL_LABEL}}", _esc(getattr(adapter, "model_name", "") or "unnamed lane")
     )
     html = html.replace("{{CONSTITUTIONAL_PROMPT}}", _esc(CONSTITUTIONAL_PROMPT))
+    html = html.replace("{{SYSTEM_PROMPT_IN_FORCE}}", _esc(LANE_SYSTEM_PROMPT))
 
     # Trial notice and the visitor's cookie, issued on the page load rather than on the first
     # question so the cap is visible before someone spends it.
@@ -1026,7 +1045,7 @@ async def openai_chat(request: Request, _auth: None = Depends(require_widget_key
         raise HTTPException(400, "at least one user message required")
     query = user_msgs[-1]["content"]
 
-    result = adapter.chat(query)
+    result = adapter.chat(query, system_prompt=LANE_SYSTEM_PROMPT)
     _save_receipt(result.receipt)
 
     return {

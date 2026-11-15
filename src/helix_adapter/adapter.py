@@ -39,7 +39,7 @@ from typing import Any, Callable, Optional
 from .drift import compute_drift
 from .journal import SessionJournal
 from .markers import extract_claims
-from .prompt import CONSTITUTIONAL_PROMPT, system_messages
+from .prompt import CONSTITUTIONAL_PROMPT
 from .receipt import context_fingerprint, make_action_receipt, make_receipt
 from .store import ReceiptStore
 
@@ -290,9 +290,17 @@ class HelixAdapter:
     # Chat (Duck Gate)
     # ------------------------------------------------------------------ #
 
-    def chat(self, message: str, temperature: float = 0.7) -> ChatResult:
-        """Send a message through the constitutional wrapper (Duck Gate)."""
-        messages = system_messages()
+    def chat(
+        self, message: str, temperature: float = 0.7, system_prompt: str | None = None
+    ) -> ChatResult:
+        """Send a message through the wrapper (Duck Gate).
+
+        ``system_prompt`` overrides what is served as the system message — the lane serves the
+        compact task instruction from ``prompt.LANE_SYSTEM_PROMPT``, whose text is written into the
+        receipt so the record names the instrument actually applied, not the one we like to cite.
+        """
+        served = system_prompt or CONSTITUTIONAL_PROMPT
+        messages = [{"role": "system", "content": served}]
         messages.append({"role": "user", "content": message})
 
         raw_response = self.model_fn(messages)
@@ -306,7 +314,7 @@ class HelixAdapter:
             assistant_response=raw_response,
             claims=claims,
             model=self.model_name,
-            constitutional_prompt=CONSTITUTIONAL_PROMPT,
+            constitutional_prompt=served,
             drift_score=drift,
             drift_method=self.drift_method,
             temperature=temperature,

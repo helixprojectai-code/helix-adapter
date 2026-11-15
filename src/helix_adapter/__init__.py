@@ -15,7 +15,7 @@ from .drift import compute_drift
 from .journal import SessionJournal, leaf_hash, verify_merkle
 from .markers import detect_nonstandard_markers, extract_claims, validate_response
 from .merkle import MerkleTree
-from .prompt import CONSTITUTIONAL_PROMPT, MARKERS
+from .prompt import CONSTITUTIONAL_PROMPT, LANE_SYSTEM_PROMPT, MARKERS
 from .receipt import canonicalize, make_receipt, receipt_hash_bytes, verify_receipt
 from .session import DriftThreshold, HelixSession, JointReceipt
 from .store import InMemoryReceiptStore, SQLiteReceiptStore
@@ -33,6 +33,7 @@ __all__ = [
     "InMemoryReceiptStore",
     "SQLiteReceiptStore",
     "CONSTITUTIONAL_PROMPT",
+    "LANE_SYSTEM_PROMPT",
     "MARKERS",
     "extract_claims",
     "validate_response",
