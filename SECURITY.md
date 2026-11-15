@@ -35,7 +35,8 @@ This policy covers:
 
 | Version | Supported              |
 |---------|------------------------|
-| 1.7.x   | ✅ Full support        |
+| 2.0.x   | ✅ Full support        |
+| 1.7.x   | ⚠️ Security fixes only |
 | 1.6.x   | ✅ Full support        |
 | 1.5.x   | ⚠️ Security fixes only |
 | < 1.5   | ❌ End of life         |

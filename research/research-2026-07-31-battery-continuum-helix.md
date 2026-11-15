@@ -8,7 +8,7 @@ custodian: Steve Hope
 substrate: Helix-Adapter
 schema_version: v1.0.0
 constitutional_version: v1.0
-ratification_status: published
+ratification_status: ratified
 maturity: published
 category: research
 status: closed

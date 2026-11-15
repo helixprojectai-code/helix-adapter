@@ -1,5 +1,5 @@
 ---
-id: release-2026-12-04-v2-0-0
+id: release-2026-12-04-v2-0-1
 type: release
 timestamp: 2026-12-04T00:00:00Z
 date: 2026-12-04
@@ -8,34 +8,39 @@ custodian: Steve Hope
 substrate: Helix-Adapter
 schema_version: v1.0.0
 constitutional_version: v1.2
-ratification_status: pending
-maturity: scheduled
+ratification_status: draft
+maturity: draft
 category: release
 status: open
 tags:
   - release
-  - v2.0.0
+  - v2.0.1
   - served-prompt
   - release-gate
-severity: major
+severity: high
 routing:
   target_node: SPIDER
   action_required: false
 ---
 
-# helix-adapter v2.0.0 Release Notes
+# helix-adapter v2.0.1 Release Notes
 
 **Scheduled:** 2026-12-04 (public release date)
 **Branch:** `spider-dev` → `main`
-**PyPI:** `pip install helix-adapter==2.0.0`
-**Artifacts:** built and `twine check`-clean; upload fires on the `v2.0.0` tag
+**PyPI:** `pip install helix-adapter==2.0.1`
+**Artifacts:** built and `twine check`-clean; upload fires on the `v2.0.1` tag
 
 Written 2026-11-15, ahead of the date. Nothing here is published yet — the numbers below were measured
 on this tree, and the release is pending the push and the tag.
 
+**Why 2.0.1 and not 2.0.0:** 2.0.0 was cut locally and never published. Corrections landed after that
+cut — documentation reconciled against the code, the lane brought under the lint gate, and two real
+doc defects found by the consistency scanner — so the first artifact anyone can install carries a
+patch number. The breaking changes below are relative to **1.7.x**, and they still apply in full.
+
 ## Overview
 
-v2.0.0 changes two things a user can see, and breaks behaviour in both directions. Nothing else in the
+v2.0.1 changes two things a user can see, and breaks behaviour in both directions. Nothing else in the
 library API moves.
 
 ## What breaks
@@ -87,7 +92,7 @@ described the injected payload — a detector that punishes the correct answer i
 ## Upgrade
 
 ```bash
-pip install --upgrade "helix-adapter==2.0.0"
+pip install --upgrade "helix-adapter==2.0.1"
 ```
 
 If you drive the lane rather than the library, read `/prompt` before and after: the field to trust is

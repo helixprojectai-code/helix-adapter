@@ -186,7 +186,7 @@ To enforce the Helix Operating Window, we deploy two independent, out-of-band ve
 - RFC 0005 — Deductive Probing Framework & Authority Verification
 
 **Empirical Validation:**
-- helix-adapter test suite (141 passing tests across marker extraction, receipt integrity, Cedar policy evaluation)
+- helix-adapter test suite (492 passing tests at v2.0.1 across marker extraction, receipt integrity, release-gate detection and Cedar policy evaluation; 141 at the time this section was first written)
 - Live deployment data: Foundry v1.7.4 processing 10k+ sessions with zero known drift breaches
 
 **Future Research:**

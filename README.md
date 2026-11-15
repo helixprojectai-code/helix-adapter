@@ -2,7 +2,7 @@
 
 # helix-adapter
 
-**Version 2.0.0** (scheduled 2026-12-04) · [Release Notes](RELEASE_NOTES_2.0.0.md) · [Changelog](CHANGELOG.md)
+**Version 2.0.1** (scheduled 2026-12-04) · [Release Notes](RELEASE_NOTES_2.0.1.md) · [Changelog](CHANGELOG.md)
 
 **Portable constitutional wrapper for any AI model.**
 
@@ -13,7 +13,7 @@ Model-agnostic by design — swap the inference provider (hosted or local) witho
 **What 2.0 changes, in one line each:** the system prompt actually served to the model is a short task
 instruction (v1.3) and every receipt names the text it served — the constitutional canon (v1.2) is
 unchanged, still published, and no longer the message the model receives; and the release gate is
-stricter, so answers it used to let through are now refused. [The numbers](RELEASE_NOTES_2.0.0.md).
+stricter, so answers it used to let through are now refused. [The numbers](RELEASE_NOTES_2.0.1.md).
 
 
 ```bash
@@ -430,7 +430,7 @@ actually in force; refusals there name the class of finding without quoting the 
 > *"The markers ARE the constitution. Removing them is a constitutional violation."*
 > — Helix Constitutional Prompt v1.2, Invariant 4.6
 
-![Von Duck — v2.0.0](assets/von-duck.jpg)
+![Von Duck — v2.0.1](assets/von-duck.jpg)
 *"The empire fades. The Duck remains." — imperium transit, anas manet*
 
 ---

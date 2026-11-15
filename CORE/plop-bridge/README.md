@@ -67,7 +67,7 @@ A fail-closed topological surgery gate that detects when satellite attitude quat
 
 ### 📊 Test Results
 
-- **[results/](results/)** — Test outputs, metrics, and deployments
+- **`results/`** — test outputs, metrics and deployments, kept on the node that runs the bridge (not in this repository)
 
 ---
 
@@ -282,7 +282,7 @@ watch -n 5 'ssh -i ~/.ssh/core_key.pem steve@20.124.180.133 "ps aux | grep helix
 → Read "Architecture & Design" in [RUNBOOK.md](docs/RUNBOOK.md) or full spec in [PLOP_BRIDGE_VALIDATION_REPORT.md](docs/PLOP_BRIDGE_VALIDATION_REPORT.md)
 
 **...review test results**
-→ Check [DEPLOYMENT_STATUS.md](docs/DEPLOYMENT_STATUS.md) for summary, [results/](results/) for detailed outputs
+→ Check [DEPLOYMENT_STATUS.md](docs/DEPLOYMENT_STATUS.md) for the summary; detailed outputs live in `results/` on the bridge node
 
 **...modify the bridge code**
 → Edit [src/helix_imu_plop_bridge.py](src/helix_imu_plop_bridge.py), run [tests/helix_plop_fire_test.py](tests/helix_plop_fire_test.py) to validate

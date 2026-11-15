@@ -7,9 +7,14 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [Unreleased — 2.0.0]
+## [Unreleased — 2.0.1]
 
-A major number because behaviour breaks, in both directions, for anyone already using this:
+The first published artifact. 2.0.0 was cut locally and never shipped: documentation was reconciled against
+the code after that cut, the web lane was brought under the lint gate, and a consistency scan found two
+defects in the docs (a dangling link and an invalid frontmatter enum). Those corrections carry the patch
+number, so what anyone can install is `2.0.1`.
+
+A major number because behaviour breaks, in both directions, for anyone on 1.7.x:
 
 - **The lane serves a different system prompt.** Anything that expected the constitutional prompt to be
   the message the model receives now gets a task instruction instead. The canon is unchanged and still

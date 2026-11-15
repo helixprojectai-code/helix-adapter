@@ -8,7 +8,7 @@ Stand up a constitutional multi-turn chat API in minutes.
 pip install "helix-adapter[widget]"
 ```
 
-The `widget` extra pulls in `fastapi`, `uvicorn`, and the OpenAI client. Core `helix-adapter` only needs `cedar_python`.
+The `widget` extra pulls in `fastapi`, `uvicorn`, the OpenAI and Anthropic clients, pydantic, `qdrant-client` and `sentence-transformers`. Core `helix-adapter` needs `cedar_python` and `openai` — the OpenAI client sits in the base install because the `helix-chat` console script is in the base install and imports it.
 
 ---
 
