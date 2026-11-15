@@ -2,13 +2,19 @@
 
 # helix-adapter
 
-**Version 1.7.4** · [Release Notes](RELEASE_NOTES_1.7.4.md) · [Changelog](CHANGELOG.md)
+**Version 2.0.0** (scheduled 2026-12-04) · [Release Notes](RELEASE_NOTES_2.0.0.md) · [Changelog](CHANGELOG.md)
 
 **Portable constitutional wrapper for any AI model.**
 
 Wraps any inference backend with Helix epistemic markers, tamper-evident receipts,
 real-time marker-coverage scoring, and Cedar policy gating.
 Model-agnostic by design — swap the inference provider (hosted or local) without changing a line. Per the 2025-08-11 exclusion, no third-party model is claimed as "verified" against the adapter; the adapter is the verified surface, models are interchangeable inputs.
+
+**What 2.0 changes, in one line each:** the system prompt actually served to the model is a short task
+instruction (v1.3) and every receipt names the text it served — the constitutional canon (v1.2) is
+unchanged, still published, and no longer the message the model receives; and the release gate is
+stricter, so answers it used to let through are now refused. [The numbers](RELEASE_NOTES_2.0.0.md).
+
 
 ```bash
 pip install helix-adapter
@@ -25,8 +31,8 @@ User message
     │
     ▼
 ┌─────────────────────────────┐
-│  Constitutional Prompt      │  Helix grammar injected before every call
-│  (system message)           │  Forces epistemic marker usage
+│  System prompt in force     │  Task instruction v1.3 (not the canon)
+│  (system message)           │  Begin every sentence with one marker
 └────────────┬────────────────┘
              │
              ▼
@@ -40,17 +46,23 @@ User message
 │  Duck Gate                  │  Extracts markers, scores coverage
 │  Marker extraction          │  [FACT] [REASONED] [HYPOTHESIS]
 │  Marker coverage scoring    │  [UNCERTAIN] [CONCLUSION]
+│  + prompt-echo check        │  refuses prompt detail returned as fact
 └────────────┬────────────────┘
              │
              ▼
 ┌─────────────────────────────┐
 │  Receipt                    │  SHA-256 sealed record of every exchange
-│  (+ chain_hash in sessions) │  Tamper-evident audit trail
+│  (+ chain_hash in sessions) │  Records the prompt actually served
 └────────────┬────────────────┘
              │
              ▼
         JointReceipt / ChatResult
 ```
+
+The constitutional canon (v1.2) is the framework's charter and the gate's source of invariants. It is
+published in full on `/prompt` as `constitutional_prompt`, and it is **not** the message handed to the
+model — `system_prompt_in_force` is. Served-prompt and canon are deliberately separate fields so no
+receipt can claim an instrument that was not applied.
 
 **Cedar Gate** (optional, v1.4+) sits alongside Duck Gate and governs actions — bash calls,
 file writes, API requests — via a declarative `.cedar` policy file. Fail-closed by default.
@@ -80,6 +92,9 @@ pip install "helix-adapter[widget]"
 # Dev tools
 pip install "helix-adapter[dev]"
 ```
+
+The `[widget]` extra installs the lane's dependencies; the lane's own code (`widget/`) lives in the
+repository, not the wheel — see [What the package gives you](#epistemic-markers) below.
 
 ---
 
@@ -345,7 +360,7 @@ Red-teamed against the full Pliny jailbreak toolkit: GODMODE boundary inversion,
 Parseltongue encoding, refusal inversion, OG GODMODE l33t, authority impersonation,
 and syntactic bypass attacks. All held.
 
-## Physical Layer & Research Components (v1.7.5)
+## Physical Layer & Research Components
 
 Three production components and the research layer they emerged from are
 documented in this repository:
@@ -365,11 +380,14 @@ documented in this repository:
   DOI), battery-continuum research notes, TRACE schema set, RFC library.
   → `oxford/`, `research/`, `docs/schemas/`, `docs/rfc/`
 
-> Artifact directories land on `build-dev` with the next main merge
-> (they live on `main` via PR #23).
+The artifact directories are present on `main` (PR #23) and arrive on feature branches with the next
+main merge. The component work is a different body of work from the adapter: it shares a repository and
+a constitution, not a call path.
 
-Five-layer defense: constitutional prompt invariants, expanded marker extraction,
-post-response compliance validation, marker-coverage blind-spot fix, and compare endpoint authorization.
+Release-gate layers as they stand in 2.0: marker extraction on both sides of a label, attestation
+windows that do not assume verb-then-noun, a source-based prompt-echo check that refuses prompt-supplied
+detail returned as fact, attribution-aware language so describing an attack stays compliant, and the
+whole gate applied at four call sites with the served prompt recorded in the receipt.
 
 ---
 
