@@ -27,7 +27,7 @@ jobs:
       run: pip install "ruff==0.15.20" "black==26.5.1"
 
     - name: ruff check
-      run: ruff check src/ tests/ foundry/
+      run: ruff check src/ tests/ foundry/ widget/
 
     - name: black check
-      run: black --check src/ tests/ foundry/
+      run: black --check src/ tests/ foundry/ widget/

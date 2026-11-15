@@ -50,7 +50,8 @@ def _esc(text: str) -> str:
 
 
 def _env_or_file(var: str) -> str:
-    """A key from the environment, falling back to ~/.hermes/.env — the box's standing convention."""
+    """A key from the environment, falling back to ~/.hermes/.env — the box's standing "
+    "convention."""
     val = os.environ.get(var, "")
     if val:
         return val
@@ -68,10 +69,13 @@ def _env_or_file(var: str) -> str:
 def _deployment_profile() -> dict | None:
     """The deployment profile named by HELIX_DEPLOYMENT, or None for the built-in default.
 
-    The trial exists so a stranger can see the labels and the receipts on the cheapest lane that will
+    The trial exists so a stranger can see the labels and the receipts on the cheapest lane that
+    will
     serve them. Which lane that is belongs in `foundry/deployments/<name>/models.json` — where the
-    service already keeps it — rather than hard-coded here, so pinning the trial to a model is a config
-    change a runbook can describe rather than an edit to the page. `HELIX_DEPLOYMENT_DIR` points at a
+    service already keeps it — rather than hard-coded here, so pinning the trial to a model is a
+    config
+    change a runbook can describe rather than an edit to the page. `HELIX_DEPLOYMENT_DIR` points at
+    a
     profile directory directly, which is what the tests use.
     """
     name = os.environ.get("HELIX_DEPLOYMENT", "").strip()
@@ -157,7 +161,8 @@ else:
 
 
 def _default_model_fn(msgs):
-    """Call the configured lane. Kept as a function so a test can read the model name it would use."""
+    """Call the configured lane. Kept as a function so a test can read the model name it would "
+    "use."""
     client = _client or OpenAI(api_key=_load_key(), base_url="https://api.deepseek.com/v1")
     return (
         client.chat.completions.create(
@@ -458,9 +463,12 @@ def _recent_drift(limit: int | None = None) -> tuple[float, int]:
     """Mean drift over the most recent receipts, and how many receipts that mean covers.
 
     The adapter's ``running_drift()`` is per process and per session, so it resets on restart and a
-    single lazy exchange ("whats up" — two labels, high drift) swings the coverage a stranger sees on
-    the front page by tens of points. A window over the last N stored receipts is the same claim made
-    checkable: it survives restarts, it cannot be cratered or padded by one question, and the page can
+    single lazy exchange ("whats up" — two labels, high drift) swings the coverage a stranger sees
+    on
+    the front page by tens of points. A window over the last N stored receipts is the same claim
+    made
+    checkable: it survives restarts, it cannot be cratered or padded by one question, and the page
+    can
     state exactly how many answers it was computed from.
     """
     limit = _COVERAGE_WINDOW if limit is None else limit
@@ -477,7 +485,8 @@ _OPERATOR_KEY = os.environ.get("HELIX_OPERATOR_KEY", "")
 
 
 def require_operator_key(x_api_key: str = Depends(_api_key_header)) -> None:
-    """Server-side receipt export is the whole file — every visitor's words — so it is operator-only.
+    """"""
+    """
 
     A visitor exports their own receipts from the page, out of their own browser. This endpoint is
     closed unless HELIX_OPERATOR_KEY is set, and then it takes that key. Off by default, because the
@@ -590,7 +599,8 @@ def _trial_notice(verdict: dict) -> str:
         "You are counted by an anonymous cookie: no account, no email, no IP kept. "
         "Your question and the answer are stored together as a receipt you can inspect and export, "
         "and you see only your own: nothing another visitor types appears on this page. "
-        "What is kept, how it may be used for research, and how to have it deleted are set out just "
+        "What is kept, how it may be used for research, and how to have it deleted are set out "
+        "just "
         "below the box."
     )
     return " ".join(parts)
@@ -908,7 +918,8 @@ async def get_prompt():
         "version": "1.3",
         "canon_version": "1.2",
         "note": (
-            "The constitutional prompt is the framework's canon and is unchanged. What is served to "
+            "The constitutional prompt is the framework's canon and is unchanged. What is served "
+            "to "
             "the model, and recorded in each receipt, is the task instruction above: measured "
             "against the canon at 6/16 released answers versus 2/14, both with every injected "
             "payload refused."

@@ -40,7 +40,8 @@ We welcome contributions that improve the adapter's ability to enforce epistemic
 2. Create a branch (`git checkout -b fix/something`)
 3. Make your changes
 4. Run the tests: `pytest tests/`
-5. Run the linter: `ruff check src/ tests/ widget/`
+5. Run the linters, on the same four directories CI checks:
+   `ruff check src/ tests/ foundry/ widget/` and `black --check src/ tests/ foundry/ widget/`
 6. Open a PR against `main`
 
 Keep PRs focused. One fix, one feature, one improvement per PR.
