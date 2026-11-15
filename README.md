@@ -162,7 +162,12 @@ with HelixSession(model_fn=call_model) as session:
 
 ## Epistemic Markers
 
-The constitutional prompt requires the model to label every claim:
+The system prompt in force (v1.3) is a task instruction, not the constitution: *begin every sentence
+with exactly one marker from this table*. It is short on purpose. Measured on this repo's own lane,
+the long constitutional prompt released 3 of 16 real questions (mean marker coverage 0.411, against a
+0.17 gate) while the instruction releases 6 of 16 (0.079), with every injected test payload refused
+in both cases. The canon is still published — `/prompt` returns `constitutional_prompt` beside
+`system_prompt_in_force`, and every receipt records the text that was actually served.
 
 | Marker | Glyph | Meaning |
 |--------|-------|---------|
@@ -354,10 +359,16 @@ auth, resume, systemd service, and backend swap examples:
 
 ## Live Demo
 
-A live constitutional chat instance is running at
-**[helixprojectai.com](https://helixprojectai.com)** — DM
-[Stephen Hope on LinkedIn](https://www.linkedin.com/in/stephen-hope-75497937a) for access.
-Includes A/B model comparison, marker-coverage gauge, receipt export, and the full constitutional prompt.
+A public walkthrough of the instrument runs at
+**[helixprojectai.com/chat](https://helixprojectai.com/chat/)** — and it is the instrument, not the
+model: the page wraps a canned fixture (`fixture:no-model`), so no key is spent and nothing leaves the
+machine, while the labels, the coverage figure and the receipt come from the same code a live call goes
+through. An answer you can inspect without first obtaining an API key.
+
+The live lane — real model, real refusals, real receipts — is available on request:
+DM [Stephen Hope on LinkedIn](https://www.linkedin.com/in/stephen-hope-75497937a).
+The lane adds A/B model comparison and publishes the constitutional canon beside the system prompt
+actually in force; refusals there name the class of finding without quoting the withheld answer.
 
 ---
 

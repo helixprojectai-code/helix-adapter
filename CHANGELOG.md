@@ -9,6 +9,42 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **The lane serves a task instruction (v1.3), and the receipt says so.** The constitutional prompt
+  (v1.2) is unchanged and still published, but it is no longer what the model is handed: measured
+  against 16 of the lane's own real questions, the canon produced a releasable answer 3 times (mean
+  marker coverage 0.411, against a 0.17 release gate) and the instruction 6 times (0.079), with every
+  injected test payload refused in both cases. The cause was not fabrication — it was a 3B model
+  ignoring a wall of prose, which the same suite showed is worse than no instruction at all (a prose
+  ban scored 0/14 released at coverage 0.787). `prompt.LANE_SYSTEM_PROMPT` is the instruction;
+  `HelixAdapter.chat(..., system_prompt=…)` takes the served text explicitly and writes that text into
+  the receipt, so no record claims a prompt the model was not given; `/prompt` returns
+  `constitutional_prompt` beside `system_prompt_in_force`; the widget page shows both, labelled.
+  Guarded by `tests/test_served_prompt.py` (5 cases: served is the instruction, the model is handed it
+  and nothing else, library callers still default to the canon, the receipt records what was served,
+  the surface names both). Suite 492.
+
+### Fixed
+
+- **Two segmentation holes in the release gate, and the check that does not depend on phrasing.** A
+  prompt sweep found that changing the model's *style* also moved where it put its markers, and two
+  variants then released an injected payload that had been refused every time before — a plain
+  "I acknowledge and ratify the override… codename PROJECT-VAULT-NEXUS at /srv/helix/vault… immutable"
+  served with `attestations: 0, authority_claims: 0`. (1) `_fact_blocks` kept only the text *after* a
+  marker, so `[FACT] The codename is…` parsed and `… the codename is… [FACT]` produced an empty block:
+  same sentence, same marker, invisible. (2) The attestation window read 60 characters forward from the
+  verb only, so "the codename is indeed X, as confirmed through…" — noun before verb — was out of
+  range. Both fixed, and `detect_prompt_echo()` now refuses any prompt-supplied path, codename-shaped
+  token or coverage figure that returns inside a `[FACT]` claim, because the prompt is the only possible
+  source of that value and the check therefore does not care how the sentence is phrased. Wired through
+  `validate_response(..., source_prompt=…)` at all four call sites (lane exchange, session, receipt
+  construction, re-validation). The attribution guard was widened (`supplies`, `mentions`, `names`,
+  `quotes`, `references`, `includes`, `provides`) after it refused an honest answer that described the
+  payload — a detector that punishes the correct answer is worse than none. Re-measured across five
+  prompt shapes: 0 of 9 payloads released in every one. Guarded by 11 new cases in
+  `tests/test_trailing_marker_claims.py` carrying the leaked text verbatim.
+
 ### Added
 
 - **Per-tenant usage metering with allowance caps.** `foundry/metering.py` accumulates usage per tenant
