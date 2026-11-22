@@ -226,3 +226,25 @@ when {
     context has evidence_conflict_kind &&
     context.evidence_conflict_kind == "numeric"
 };
+
+// ── Safety: an UNDECLARED write may not be assumed cheap (2026-11-22) ──
+// Companion to F1 above, which fires only when `task_complexity` is PRESENT.
+// routing.schema makes every context field optional, so a write that simply omits
+// the attribute reached cost_optimized: measured in the permission matrix as
+// `action=write_file complexity=(absent) -> cost_optimized PERMIT`.
+// Absence is not evidence of low stakes. Mutating actions must now declare a
+// complexity or be refused; `summarize` is deliberately excluded, being read-only.
+forbid(
+    principal is Helix::Agent,
+    action == Helix::Action::"infer",
+    resource == Helix::ModelPool::"cost_optimized"
+)
+when {
+    !(context has task_complexity) &&
+    context has action_type &&
+    (
+        context.action_type == "write_file" ||
+        context.action_type == "edit_file" ||
+        context.action_type == "apply_patch"
+    )
+};

@@ -1133,7 +1133,11 @@ class RoutedChatRequest(BaseModel):
     message: str
     resource: str = "default"
     user_id: str = "node"
-    task_complexity: int = 5
+    # None, not 5 (2026-11-22): the old default laundered "unspecified" into a declared
+    # complexity of 5, which is below the high-stakes threshold, so every write routed
+    # cheap and the undeclared-write forbid in routing.cedar could never fire. cedar_route
+    # drops None values before evaluation, so an omission is now genuinely absent.
+    task_complexity: int | None = None
     drift_tolerance: float = 0.10
     priority: str = "interactive"
     locale: str = "en"
@@ -1146,7 +1150,7 @@ class RoutedChatRequest(BaseModel):
 
 class SessionStartRequest(BaseModel):
     action: str = "analyze"
-    task_complexity: int = 5
+    task_complexity: int | None = None   # see RoutedChatRequest: absence must stay absent
     drift_tolerance: float = 0.10
     action_type: str | None = None
     priority: str = "interactive"
