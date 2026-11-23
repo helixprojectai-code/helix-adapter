@@ -106,15 +106,36 @@ def test_the_judge_lane_named_by_the_policy_has_no_model_in_this_deployment():
     assert "judge_conflict" in (ROOT / "foundry" / "routing.cedar").read_text()
 
 
-def test_an_undeclared_context_routes_statically_and_says_so():
+def test_an_unknown_context_still_routes_statically_and_says_so():
     """A clean no-match is different: it is the deny-list posture, and the receipt shows it.
 
     This is deliberately not an error path. The routing policy is a deny-list — the pools exist to
     stop specific things (a conflict reaching a general model, personal data without consent), not
-    to admit only pre-approved requests. What matters for an audit is that the static route is
+    to admit only pre-approved requests. What matters for an audit is that a static route is
     visible: empty policy hash, ``static_fallback`` in the record.
+
+    Amended 2026-11-22: the *empty* context no longer lands here — P8 names the strong pool for a
+    request that declares nothing, so that shape is now a policy decision with a hash (see the test
+    below). The static branch is still reachable and still must be tested, so this case now uses a
+    context that declares a type no rule mentions, which is the shape that is left.
     """
-    route = foundry.cedar_route({})
+    route = foundry.cedar_route({"action_type": "other"})
     assert route["pool"] == "static"
     assert route["policy_hash"] == ""
     assert route["matched_policy"].startswith("static_fallback")
+
+
+def test_an_undeclared_request_is_routed_by_policy_with_a_policy_hash():
+    """2026-11-22: the default request shape must be a policy decision, not a static fallback.
+
+    A context declaring nothing routing-relevant used to match no permit and fall through to
+    ACTION_MODEL_MAP with a blank policy_hash, so the receipt could not say why it routed where it
+    did. P8 now names the strong pool for exactly that shape, and F13 closes the cheap pool, so the
+    route is deterministic and auditable. In the azure deployment the old static fallback resolved to
+    deepseek-4-pro, which is pool_map["high_capability"] — the model does not change; only the
+    receipt does.
+    """
+    route = foundry.cedar_route({})
+    assert route["pool"] == "high_capability", route
+    assert route["policy_hash"], "a policy decision must carry the policy hash the static route lacked"
+    assert route["matched_policy"].startswith("high_capability")

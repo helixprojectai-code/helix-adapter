@@ -313,3 +313,43 @@ when {
     context has exception_justification &&
     context.exception_justification == "sentinel_approved"
 };
+
+// ── The default path, decided by policy instead of by a static table (2026-11-22) ──
+// A request that declares nothing matched no permit, so cedar_route() fell through to
+// ACTION_MODEL_MAP with a BLANK policy_hash — the receipt could not say why it routed where it
+// did. In the azure deployment that fallback resolves to deepseek-4-pro, which is exactly
+// pool_map["high_capability"], so naming the pool here changes no model and no cost; it changes
+// only whether the decision is auditable.
+// The guard is "declares nothing routing-relevant", so this can never race another permit:
+// every other permit keys on an attribute this one requires to be absent.
+// @id: P8-undeclared-request-to-strong
+permit(
+    principal is Helix::Agent,
+    action == Helix::Action::"infer",
+    resource == Helix::ModelPool::"high_capability"
+)
+when {
+    !(context has action_type) &&
+    !(context has task_complexity) &&
+    !(context has evidence_conflict) &&
+    !(context has data_processing) &&
+    !(context has security_override) &&
+    !(context has priority && context.priority == "batch")
+};
+
+// Paired forbid, same band: keeps the default deterministic if a future permit is added that
+// could also reach the cheap pool for an undeclared request. Same pattern as F11 and F12.
+// @id: F13-undeclared-request-never-cheap
+forbid(
+    principal is Helix::Agent,
+    action == Helix::Action::"infer",
+    resource == Helix::ModelPool::"cost_optimized"
+)
+when {
+    !(context has action_type) &&
+    !(context has task_complexity) &&
+    !(context has evidence_conflict) &&
+    !(context has data_processing) &&
+    !(context has security_override) &&
+    !(context has priority && context.priority == "batch")
+};
