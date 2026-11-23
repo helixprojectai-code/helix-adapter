@@ -430,3 +430,53 @@ when {
     context.task_complexity < 8 &&
     !(context has priority && context.priority == "batch")
 };
+
+// ── Batch with a STRICT (or undeclared) drift tolerance gets its own route (2026-11-22) ──
+// P3 hands the cheap pool to batch work that tolerates relaxed drift (>= 0.10). A batch request
+// declaring drift BELOW that floor is saying "batch, but quality matters" — and until now it matched
+// nothing and fell to the static table, which is the same category error P10 fixed for complexity:
+// a declared number that bought nothing. The number is honoured here instead, and absence of the
+// attribute is treated the same way, because an undeclared drift tolerance is not a licence to run
+// batch work on the cheap model. P3 is therefore the ONLY route to cheap batch, and it requires the
+// caller to say so.
+// @id: P11-strict-batch-to-strong
+permit(
+    principal is Helix::Agent,
+    action == Helix::Action::"infer",
+    resource == Helix::ModelPool::"high_capability"
+)
+when {
+    context has priority &&
+    context.priority == "batch" &&
+    // Cedar's validator will not certify an optional attribute accessed across an `||`, even though
+    // the operator short-circuits: the `has` test is repeated inside the branch that dereferences it.
+    (
+        !(context has drift_tolerance) ||
+        (
+            context has drift_tolerance &&
+            context.drift_tolerance.lessThan(decimal("0.10"))
+        )
+    )
+};
+
+// Paired forbid: P4 would otherwise permit the cheap pool for a write action inside this band, which
+// would make batch+strict work's destination depend on MODEL_POOLS order. One band, one destination.
+// @id: F15-strict-batch-never-cheap
+forbid(
+    principal is Helix::Agent,
+    action == Helix::Action::"infer",
+    resource == Helix::ModelPool::"cost_optimized"
+)
+when {
+    context has priority &&
+    context.priority == "batch" &&
+    // Cedar's validator will not certify an optional attribute accessed across an `||`, even though
+    // the operator short-circuits: the `has` test is repeated inside the branch that dereferences it.
+    (
+        !(context has drift_tolerance) ||
+        (
+            context has drift_tolerance &&
+            context.drift_tolerance.lessThan(decimal("0.10"))
+        )
+    )
+};

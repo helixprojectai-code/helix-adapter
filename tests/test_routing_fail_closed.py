@@ -106,24 +106,41 @@ def test_the_judge_lane_named_by_the_policy_has_no_model_in_this_deployment():
     assert "judge_conflict" in (ROOT / "foundry" / "routing.cedar").read_text()
 
 
-def test_an_unknown_context_still_routes_statically_and_says_so():
-    """A clean no-match is different: it is the deny-list posture, and the receipt shows it.
+def test_cedar_unavailable_routes_statically_and_says_so(monkeypatch):
+    """The static branch is now reachable ONLY when the policy engine is missing.
 
-    This is deliberately not an error path. The routing policy is a deny-list — the pools exist to
-    stop specific things (a conflict reaching a general model, personal data without consent), not
-    to admit only pre-approved requests. What matters for an audit is that a static route is
-    visible: empty policy hash, ``static_fallback`` in the record.
-
-    Amended three times on 2026-11-22 as each shape was brought under policy: the empty context
-    (P8), an unrecognised action type (P9), and a declared-low complexity (P10) are all policy
-    decisions with a hash now. What is left is a context that declares a batch priority with a drift
-    tolerance BELOW P3's 0.10 floor — P3 will not take it, and P10 is excluded from the batch band on
-    purpose so this band keeps its own semantics. It routes statically, and the receipt says so.
+    Amended 2026-11-22 (fourth time as shapes came under policy): every archetype in the permission
+    matrix now has either a permit or a named forbid, so no request shape falls through on policy
+    grounds — the matrix asserts zero static-reachable archetypes. What remains is the operational
+    case: Cedar not installed, where a visible static route with an empty policy hash is better than
+    no service at all. The receipt still says so, which is the property worth testing.
     """
-    route = foundry.cedar_route({"priority": "batch", "drift_tolerance": 0.05})
+    import helix_adapter.cedar as cedar_mod
+
+    class _Unavailable:
+        def __init__(self, *a, **kw):
+            raise ImportError("cedar not installed — fail-closed mode")
+
+    monkeypatch.setattr(cedar_mod, "CedarPolicy", _Unavailable)
+    route = foundry.cedar_route({"action_type": "summarize"})
     assert route["pool"] == "static"
     assert route["policy_hash"] == ""
     assert route["matched_policy"].startswith("static_fallback")
+
+
+def test_batch_with_strict_drift_takes_the_strong_pool():
+    """Custodian's call, 2026-11-22: 'batch but strict' is a coherent intent, not an error.
+
+    P3 hands the cheap pool to batch work that tolerates relaxed drift. Batch declaring drift BELOW
+    0.10 matched nothing and fell to the static table; P11 names the strong pool for it, and F15 keeps
+    the cheap pool shut even when a write action would otherwise permit it through P4.
+    """
+    strict = foundry.cedar_route({"priority": "batch", "drift_tolerance": 0.05})
+    assert strict["pool"] == "high_capability", strict
+    assert strict["policy_hash"]
+
+    relaxed = foundry.cedar_route({"priority": "batch", "drift_tolerance": 0.17})
+    assert relaxed["pool"] == "cost_optimized", relaxed
 
 
 def test_an_undeclared_request_is_routed_by_policy_with_a_policy_hash():
