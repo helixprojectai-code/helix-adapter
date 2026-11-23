@@ -114,12 +114,16 @@ def test_an_unknown_context_still_routes_statically_and_says_so():
     to admit only pre-approved requests. What matters for an audit is that a static route is
     visible: empty policy hash, ``static_fallback`` in the record.
 
-    Amended 2026-11-22: the *empty* context no longer lands here — P8 names the strong pool for a
-    request that declares nothing, so that shape is now a policy decision with a hash (see the test
-    below). The static branch is still reachable and still must be tested, so this case now uses a
-    context that declares a type no rule mentions, which is the shape that is left.
+    Amended twice on 2026-11-22: the *empty* context no longer lands here (P8 names the strong pool
+    for a request that declares nothing) and neither does an *unrecognised action type* (P9 routes it
+    to the same documented default). Both shapes are now policy decisions with a hash — see the two
+    tests above this one. The static branch is still reachable and still must be tested, so this case
+    now uses a context that declares a LOW complexity and nothing else, which is the shape left.
+
+    That shape is also a cost question worth its own decision: a caller declaring complexity 3 is
+    saying "easy work" and is currently served by the strong model through the static table.
     """
-    route = foundry.cedar_route({"action_type": "other"})
+    route = foundry.cedar_route({"task_complexity": 3})
     assert route["pool"] == "static"
     assert route["policy_hash"] == ""
     assert route["matched_policy"].startswith("static_fallback")
@@ -139,3 +143,17 @@ def test_an_undeclared_request_is_routed_by_policy_with_a_policy_hash():
     assert route["pool"] == "high_capability", route
     assert route["policy_hash"], "a policy decision must carry the policy hash the static route lacked"
     assert route["matched_policy"].startswith("high_capability")
+
+
+def test_an_unrecognised_action_type_routes_to_the_documented_default():
+    """Custodian's call, 2026-11-22: a type no rule mentions is ROUTED, not refused.
+
+    It used to match no permit and fall to the static table with a blank policy_hash. P9 names the
+    default pool for exactly that shape, which also covers the deployment's own unpolicied names
+    (analyze, search, reason) — the policy, not action_map, now says which types are execution and
+    which are write, and everything else takes the default by name.
+    """
+    for at in ("other", "analyze", "reason", "classify"):
+        route = foundry.cedar_route({"action_type": at})
+        assert route["pool"] == "high_capability", (at, route)
+        assert route["policy_hash"], f"{at}: a policy decision must carry the policy hash"

@@ -353,3 +353,60 @@ when {
     !(context has security_override) &&
     !(context has priority && context.priority == "batch")
 };
+
+// ── An action type no rule mentions routes by a DOCUMENTED DEFAULT (2026-11-22) ──
+// Custodian's call: unrecognised types are routed, not refused. Without this they matched no permit
+// and fell to the static table with a blank policy_hash — the right model by accident (the static
+// map's literal fallback is deepseek-4-pro, i.e. pool_map["high_capability"]) and no audit trail.
+// Note this also covers the deployment's own non-pool action names (analyze, search, reason,
+// classify), which no policy had ever named: the policy, not action_map, now says which types are
+// "execution" and which are "write", and everything else takes the default pool by name.
+// The guard excludes every attribute another permit keys on, and excludes batch, so P3 keeps its
+// own route and this rule cannot race anything.
+// @id: P9-unrecognised-action-type-to-default
+permit(
+    principal is Helix::Agent,
+    action == Helix::Action::"infer",
+    resource == Helix::ModelPool::"high_capability"
+)
+when {
+    context has action_type &&
+    context.action_type != "bash" &&
+    context.action_type != "execute" &&
+    context.action_type != "api_call" &&
+    context.action_type != "shell" &&
+    context.action_type != "write_file" &&
+    context.action_type != "edit_file" &&
+    context.action_type != "apply_patch" &&
+    context.action_type != "summarize" &&
+    !(context has task_complexity) &&
+    !(context has evidence_conflict) &&
+    !(context has data_processing) &&
+    !(context has security_override) &&
+    !(context has priority && context.priority == "batch")
+};
+
+// Paired forbid, same pattern as F11/F12/F13: the default is the strong pool, and a future permit
+// cannot quietly move unrecognised work onto the cheap model.
+// @id: F14-unrecognised-action-type-never-cheap
+forbid(
+    principal is Helix::Agent,
+    action == Helix::Action::"infer",
+    resource == Helix::ModelPool::"cost_optimized"
+)
+when {
+    context has action_type &&
+    context.action_type != "bash" &&
+    context.action_type != "execute" &&
+    context.action_type != "api_call" &&
+    context.action_type != "shell" &&
+    context.action_type != "write_file" &&
+    context.action_type != "edit_file" &&
+    context.action_type != "apply_patch" &&
+    context.action_type != "summarize" &&
+    !(context has task_complexity) &&
+    !(context has evidence_conflict) &&
+    !(context has data_processing) &&
+    !(context has security_override) &&
+    !(context has priority && context.priority == "batch")
+};
