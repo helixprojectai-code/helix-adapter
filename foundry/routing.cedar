@@ -4,6 +4,7 @@
 // Fallback: Python handles unmatched policies (see cedar_route()).
 
 // ── Policy 1: High-Complexity / Reasoning → gemma4 (high_capability) ──
+// @id: P1-high-complexity-to-strong
 permit(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
@@ -16,6 +17,7 @@ when {
 
 // ── Policy 2: Code Execution / Bash → gemma4 (high_capability) ──
 // Execution contexts require strongest reasoning for safety.
+// @id: P2-execution-to-strong
 permit(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
@@ -33,6 +35,7 @@ when {
 
 // ── Policy 3: Batch / Low-Drift → magnus-supernova (cost_optimized) ──
 // Batch workloads with relaxed drift tolerance use cost model.
+// @id: P3-batch-relaxed-drift-cheap
 permit(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
@@ -47,6 +50,7 @@ when {
 
 // ── Policy 4: Structured Output → magnus-supernova (cost_optimized) ──
 // Write/edit/patch operations are well-bounded; cost model sufficient.
+// @id: P4-structured-output-cheap
 permit(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
@@ -64,6 +68,7 @@ when {
 
 // ── Safety: Block cost-optimized for high-complexity ──
 // Prevents downrouting high-stakes work to cheaper model.
+// @id: F1-no-high-complexity-on-cheap
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
@@ -90,6 +95,7 @@ when {
 // and F11 below removes the cheap pool from consented data work, so exactly one pool is ever
 // authorised. Work that touches personal data takes the strong model; that is the design
 // decision, and it is now legible in the file instead of implicit in a loop order.
+// @id: P5-privacy-consent-to-strong
 permit(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
@@ -103,6 +109,7 @@ when {
     )
 };
 
+// @id: F11-consented-data-never-cheap
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
@@ -116,6 +123,7 @@ when {
     )
 };
 
+// @id: F5-privacy-gate-denies-without-flag
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
@@ -144,6 +152,7 @@ when {
 // Narrowed 2026-11-22 to the strongest pool only. As written it authorised both general
 // pools, and an approved exception to a security measure is exactly the request that must
 // not then be answered by the cheaper model. One permit, one destination: no tie-break.
+// @id: P6-security-exception-to-strong
 permit(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
@@ -156,6 +165,7 @@ when {
     context.exception_justification == "sentinel_approved"
 };
 
+// @id: F6-override-without-sentinel
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
@@ -189,6 +199,7 @@ when {
 // ══════════════════════════════════════════════════════════════════════════════
 
 // ── Policy 7: Detected conflict → judge_conflict pool (refusal specialist) ──
+// @id: P7-conflict-to-judge
 permit(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
@@ -203,6 +214,7 @@ when {
 // Same shape as the high-complexity forbid above: fail-closed rather than fail-quiet.
 // Without this, the cheaper pool would silently win the ordering loop and resolve a
 // conflict no general model has any business resolving.
+// @id: F7-conflict-never-general-pool
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
@@ -223,6 +235,7 @@ when {
 // The caller may settle it directly as REFUSAL and skip the pool entirely. If it still
 // asks for a route, it gets the judge lane and nothing cheaper. Stated as a separate
 // forbid so the intent is legible: arithmetic differences are not model questions.
+// @id: F8-numeric-conflict-not-a-model-question
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
@@ -231,7 +244,9 @@ forbid(
 when {
     (
         resource == Helix::ModelPool::"cost_optimized" ||
-        resource == Helix::ModelPool::"high_capability"
+        resource == Helix::ModelPool::"high_capability" ||
+        resource == Helix::ModelPool::"adversarial" ||
+        resource == Helix::ModelPool::"sovereign"
     ) &&
     context has evidence_conflict_kind &&
     context.evidence_conflict_kind == "numeric"
@@ -244,6 +259,7 @@ when {
 // `action=write_file complexity=(absent) -> cost_optimized PERMIT`.
 // Absence is not evidence of low stakes. Mutating actions must now declare a
 // complexity or be refused; `summarize` is deliberately excluded, being read-only.
+// @id: F9-undeclared-write-not-cheap
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
@@ -263,6 +279,7 @@ when {
 // These four cells were already unreachable — nothing permitted them — but only by
 // ABSENCE, with no forbid behind them. One convenience edit to P4's action list would
 // have permitted shell-capable work on the cost model with nothing to catch it.
+// @id: F10-execution-never-cheap
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
@@ -282,6 +299,7 @@ when {
 // P6 was narrowed to high_capability, but a request carrying an override could still reach
 // cost_optimized through P3/P4. Two permits, two pools, order decides — the same ambiguity the
 // matrix measured. This forbid leaves exactly one destination for an escalated request.
+// @id: F12-approved-override-takes-strong-only
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
@@ -289,5 +307,9 @@ forbid(
 )
 when {
     context has security_override &&
-    context.security_override == true
+    context.security_override == true &&
+    // partitions cleanly with F6: approved -> strong only (here); unapproved -> both pools (F6),
+    // so a receipt names exactly one rule for each case instead of whichever pool was queried first
+    context has exception_justification &&
+    context.exception_justification == "sentinel_approved"
 };

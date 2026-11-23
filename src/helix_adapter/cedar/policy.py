@@ -148,6 +148,42 @@ class CedarPolicy:
     def _hash_text(self, text: str) -> str:
         return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
+    def _annotated_names(self) -> dict:
+        """Map Cedar's positional policy ids (p0, p1, ...) to the @id annotations written in the file.
+
+        The evaluator reports a forbid as bare ``p14``, which in a receipt names nothing a reader can act
+        on. Every rule in routing.cedar carries ``@id("<stable-name>")`` in file order, so the positional
+        id is translatable: p<N> is the Nth permit/forbid block. Resolved once, cached.
+        """
+        if getattr(self, "_id_names", None) is not None:
+            return self._id_names
+        names: dict = {}
+        try:
+            text = self.policy_path.read_text()
+            blocks = list(re.finditer(r"^(permit|forbid)\(", text, re.M))
+            for i, m in enumerate(blocks):
+                line_start = text.rfind("\n", 0, m.start()) + 1
+                before = text[max(0, line_start - 200):line_start]
+                ann = re.findall(r"//\s*@id:\s*([A-Za-z0-9._-]+)", before)
+                if ann:
+                    names[f"p{i}"] = ann[-1]
+        except Exception:  # noqa: BLE001 — a missing name is cosmetic, never fatal
+            names = {}
+        self._id_names = names
+        return names
+
+    def _name_reasons(self, reason_str: str) -> str:
+        """Rewrite positional ids in a reason string to their annotated names, preserving the raw id."""
+        names = self._annotated_names()
+        if not names:
+            return reason_str
+
+        def sub(m: re.Match) -> str:
+            raw = m.group(0)
+            return f"{names[raw]} ({raw})" if raw in names else raw
+
+        return re.sub(r"\bp\d+\b", sub, reason_str)
+
     def _try_load_cedar(self) -> None:
         try:
             import cedar  # noqa: F401
@@ -274,7 +310,7 @@ class CedarPolicy:
 
             return CedarDecision(
                 authorized=authorized,
-                reason=reason_str,
+                reason=self._name_reasons(reason_str),
                 raw_result=result,
                 policy_hash=self.policy_hash,
             )
