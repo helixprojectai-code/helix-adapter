@@ -83,22 +83,33 @@ when {
 // "expected single entity uid or template slot, found set of entity uids" and takes the
 // WHOLE policy file down with it. Rewritten as `resource is Helix::ModelPool` with an
 // explicit equality test in the when-clause. Same semantics, parses.
+// ── Privacy-consent gate: a route that is made deterministic by a forbid (2026-11-22) ──
+// This permit previously authorised BOTH general pools, so the winner was decided by
+// MODEL_POOLS iteration order in cedar_route() rather than by the policy set — measured in
+// the permission matrix as an ambiguous archetype. It is now narrowed to the strongest pool,
+// and F11 below removes the cheap pool from consented data work, so exactly one pool is ever
+// authorised. Work that touches personal data takes the strong model; that is the design
+// decision, and it is now legible in the file instead of implicit in a loop order.
 permit(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
-    resource is Helix::ModelPool
+    resource == Helix::ModelPool::"high_capability"
 )
 when {
-    (
-        resource == Helix::ModelPool::"high_capability" ||
-        resource == Helix::ModelPool::"cost_optimized"
-    ) &&
     context has data_processing &&
-    // EITHER flag being present-and-true is sufficient. An earlier revision required
-    // BOTH attributes to be present before the disjunction was evaluated, so a caller
-    // who sent has_consent=true but no is_anonymized key was denied -- the gate failed
-    // closed on CONSENT, which is the one direction it must never fail. Behavioural
-    // test 2026-11-04, cases 2 and 3.
+    (
+        (context has is_anonymized && context.is_anonymized == true) ||
+        (context has has_consent && context.has_consent == true)
+    )
+};
+
+forbid(
+    principal is Helix::Agent,
+    action == Helix::Action::"infer",
+    resource == Helix::ModelPool::"cost_optimized"
+)
+when {
+    context has data_processing &&
     (
         (context has is_anonymized && context.is_anonymized == true) ||
         (context has has_consent && context.has_consent == true)
@@ -130,16 +141,15 @@ when {
 // the threat and cannot override fundamental constitutional rights without
 // EXCEPTIONAL justification. An override requires a signed-off justification
 // from a designated authority (Security Sentinel review channel).
+// Narrowed 2026-11-22 to the strongest pool only. As written it authorised both general
+// pools, and an approved exception to a security measure is exactly the request that must
+// not then be answered by the cheaper model. One permit, one destination: no tie-break.
 permit(
     principal is Helix::Agent,
     action == Helix::Action::"infer",
-    resource is Helix::ModelPool
+    resource == Helix::ModelPool::"high_capability"
 )
 when {
-    (
-        resource == Helix::ModelPool::"high_capability" ||
-        resource == Helix::ModelPool::"cost_optimized"
-    ) &&
     context has security_override &&
     context.security_override == true &&
     context has exception_justification &&
@@ -247,4 +257,37 @@ when {
         context.action_type == "edit_file" ||
         context.action_type == "apply_patch"
     )
+};
+
+// ── Safety: execution contexts are never answered by the cheap pool (2026-11-22) ──
+// These four cells were already unreachable — nothing permitted them — but only by
+// ABSENCE, with no forbid behind them. One convenience edit to P4's action list would
+// have permitted shell-capable work on the cost model with nothing to catch it.
+forbid(
+    principal is Helix::Agent,
+    action == Helix::Action::"infer",
+    resource == Helix::ModelPool::"cost_optimized"
+)
+when {
+    context has action_type &&
+    (
+        context.action_type == "bash" ||
+        context.action_type == "execute" ||
+        context.action_type == "api_call" ||
+        context.action_type == "shell"
+    )
+};
+
+// ── Safety: an approved security exception takes the strongest pool, only (2026-11-22) ──
+// P6 was narrowed to high_capability, but a request carrying an override could still reach
+// cost_optimized through P3/P4. Two permits, two pools, order decides — the same ambiguity the
+// matrix measured. This forbid leaves exactly one destination for an escalated request.
+forbid(
+    principal is Helix::Agent,
+    action == Helix::Action::"infer",
+    resource == Helix::ModelPool::"cost_optimized"
+)
+when {
+    context has security_override &&
+    context.security_override == true
 };
