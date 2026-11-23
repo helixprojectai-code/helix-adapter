@@ -114,16 +114,13 @@ def test_an_unknown_context_still_routes_statically_and_says_so():
     to admit only pre-approved requests. What matters for an audit is that a static route is
     visible: empty policy hash, ``static_fallback`` in the record.
 
-    Amended twice on 2026-11-22: the *empty* context no longer lands here (P8 names the strong pool
-    for a request that declares nothing) and neither does an *unrecognised action type* (P9 routes it
-    to the same documented default). Both shapes are now policy decisions with a hash — see the two
-    tests above this one. The static branch is still reachable and still must be tested, so this case
-    now uses a context that declares a LOW complexity and nothing else, which is the shape left.
-
-    That shape is also a cost question worth its own decision: a caller declaring complexity 3 is
-    saying "easy work" and is currently served by the strong model through the static table.
+    Amended three times on 2026-11-22 as each shape was brought under policy: the empty context
+    (P8), an unrecognised action type (P9), and a declared-low complexity (P10) are all policy
+    decisions with a hash now. What is left is a context that declares a batch priority with a drift
+    tolerance BELOW P3's 0.10 floor — P3 will not take it, and P10 is excluded from the batch band on
+    purpose so this band keeps its own semantics. It routes statically, and the receipt says so.
     """
-    route = foundry.cedar_route({"task_complexity": 3})
+    route = foundry.cedar_route({"priority": "batch", "drift_tolerance": 0.05})
     assert route["pool"] == "static"
     assert route["policy_hash"] == ""
     assert route["matched_policy"].startswith("static_fallback")
@@ -157,3 +154,19 @@ def test_an_unrecognised_action_type_routes_to_the_documented_default():
         route = foundry.cedar_route({"action_type": at})
         assert route["pool"] == "high_capability", (at, route)
         assert route["policy_hash"], f"{at}: a policy decision must carry the policy hash"
+
+
+def test_a_declared_low_complexity_is_served_cheaply_by_policy():
+    """Custodian's call, 2026-11-22: the declared number means what it says in both directions.
+
+    `task_complexity: 3` used to match no permit and be served by the strong model through the static
+    table, so a low declaration bought nothing. P10 routes it to the cheap pool, with a policy hash.
+    The safety rows are unaffected: F1 (>= 8), F10 (execution) and F11/F12 (gates) all outrank it, so
+    declared-low execution work still goes to the strong pool (asserted below).
+    """
+    cheap = foundry.cedar_route({"task_complexity": 3, "action_type": "summarize"})
+    assert cheap["pool"] == "cost_optimized", cheap
+    assert cheap["policy_hash"], "a policy decision must carry the policy hash"
+
+    gated = foundry.cedar_route({"task_complexity": 3, "action_type": "bash"})
+    assert gated["pool"] == "high_capability", gated

@@ -410,3 +410,23 @@ when {
     !(context has security_override) &&
     !(context has priority && context.priority == "batch")
 };
+
+// ── A declared-LOW complexity is a cost signal, and it is honoured (2026-11-22) ──
+// Until now `task_complexity: 3` declared "easy work" and matched no permit, so it fell to the
+// static table and was served by the strong model: the caller's number meant nothing below the
+// high-stakes threshold. Custodian's call: make the number mean what it says in both directions.
+// Not raced by anything: F1/F10 keep high-stakes and execution work off the cheap pool regardless
+// of what was declared, F11/F12 keep the gates deterministic, and batch is excluded so P3's band
+// (priority=batch, drift >= 0.10) keeps its own route. No paired forbid is needed here — the cell
+// this opens IS the cheap pool, and every safety keep-out outranks it.
+// @id: P10-declared-low-complexity-to-cheap
+permit(
+    principal is Helix::Agent,
+    action == Helix::Action::"infer",
+    resource == Helix::ModelPool::"cost_optimized"
+)
+when {
+    context has task_complexity &&
+    context.task_complexity < 8 &&
+    !(context has priority && context.priority == "batch")
+};
