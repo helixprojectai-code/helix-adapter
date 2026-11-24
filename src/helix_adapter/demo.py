@@ -34,6 +34,8 @@ Usage:
 
 from __future__ import annotations
 
+from .prompt import LANE_SYSTEM_PROMPT
+
 from .adapter import HelixAdapter
 from .drift import describe_coverage
 
@@ -99,6 +101,49 @@ def build_demo_adapter() -> HelixAdapter:
     return HelixAdapter(model_fn=fixture_model, model_name=MODEL_NAME)
 
 
+DEMO_SYSTEM_PROMPT_NAME = "lane instruction v1.3"
+
+
+DEMO_RECEIPT_FIELDS = (
+    "exchange_id",
+    "timestamp",
+    "model",
+    "drift_score",
+    "drift_method",
+    "temperature",
+    "cedar",
+    "constitutional_compliant",
+    "constitutional_issues",
+    "hash",
+)
+
+
+def abridged_receipt(receipt: dict) -> dict:
+    """The receipt as a VALID json document, with long VALUES shortened.
+
+    The excerpt used to be `json.dumps(receipt)[:1200]` — a character slice, so it ended mid-string and did not
+    parse, and because the served prompt is a long string early in the record, the visible part was dominated by
+    that one value. Abridge values, never the document: a reader who copies this gets something a parser accepts,
+    and the field that matters most (what the model was actually handed) is represented by its length rather than
+    swallowing the page.
+    """
+    out: dict = {}
+    for key in DEMO_RECEIPT_FIELDS:
+        if key not in receipt:
+            continue
+        value = receipt[key]
+        if isinstance(value, str) and len(value) > 32:
+            value = value[:32] + "… (truncated)"
+        out[key] = value
+    served = receipt.get("constitutional_prompt")
+    if isinstance(served, str):
+        out["constitutional_prompt"] = (
+            f"<{len(served)} chars — the text served as the system message; not printed in the demo>"
+        )
+    out["_omitted_fields"] = sorted(k for k in receipt if k not in out)
+    return out
+
+
 def run_demo() -> int:
     import json
 
@@ -106,7 +151,7 @@ def run_demo() -> int:
     print(BANNER.format(model=MODEL_NAME))
 
     for i, (question, _reply) in enumerate(FIXTURES, 1):
-        result = adapter.chat(question)
+        result = adapter.chat(question, system_prompt=LANE_SYSTEM_PROMPT)
         labels = {}
         for c in result.claims:
             labels[c["label"]] = labels.get(c["label"], 0) + 1
@@ -124,7 +169,7 @@ def run_demo() -> int:
 
     last = adapter.history[-1] if adapter.history else {}
     print("  ── the sealed receipt behind the last answer")
-    print(json.dumps(last.get("receipt", last), indent=2)[:1200])
+    print(json.dumps(abridged_receipt(last.get("receipt", last)), indent=2))
     print()
     print(f"  model recorded in the receipt: {MODEL_NAME}   ← a fixture, not a model")
     print("  next: helix-setup, then helix-chat, to run the same pipeline against a real backend.")

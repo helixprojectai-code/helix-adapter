@@ -188,9 +188,13 @@ class CedarPolicy:
         try:
             import cedar  # noqa: F401
         except ImportError:
+            # cedar_python is a CORE dependency (pyproject [project].dependencies), not an extra, so a
+            # missing bindings module means a broken or partial install rather than an unselected extra.
+            # The old message sent users to 'helix-adapter[cedar]', an extra that does not exist.
             msg = (
-                "cedar not installed — fail-closed mode. "
-                "Install with: pip install 'helix-adapter[cedar]'"
+                "the cedar_python bindings did not import — fail-closed mode. They are a core dependency "
+                "of helix-adapter, so this usually means a partial install: "
+                "`pip install --force-reinstall cedar_python`, or `pip install -e .` from a clone."
             )
             if self.strict:
                 raise ImportError(msg)

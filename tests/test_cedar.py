@@ -326,3 +326,29 @@ def test_fallback_denies_all():
     d = p.evaluate(principal=AGENT, action=BASH, resource=ENV, context={})
     assert not d.authorized
     assert "deny" in d.reason.lower() or d.reason  # any non-empty reason
+
+
+def test_the_bindings_error_names_no_extra_that_does_not_exist():
+    """cedar_python is a core dependency, so a failing import is a broken install, not an unselected extra.
+
+    The old message sent users to `pip install 'helix-adapter[cedar]'`. No such extra is declared — the
+    extras are dev, widget and research — so the advice could not work and the reader would conclude the
+    package was broken.
+    """
+    import pathlib
+    import tomllib
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    pyproject = tomllib.loads((root / "pyproject.toml").read_text())
+    extras = set((pyproject["project"].get("optional-dependencies") or {}))
+    deps = " ".join(pyproject["project"]["dependencies"])
+
+    src = (root / "src" / "helix_adapter" / "cedar" / "policy.py").read_text()
+    # scan CODE, not commentary: the comment explains the old advice, and a message string is the claim a user reads
+    code = "\n".join(line for line in src.splitlines() if not line.lstrip().startswith("#"))
+    for match in __import__("re").finditer(r"helix-adapter\[([^\]]+)\]", code):
+        assert match.group(1) in extras, f"message names undeclared extra {match.group(1)!r}"
+
+    assert "cedar_python" in deps, "the bindings must actually be a declared dependency"
+    assert "cedar_python" in src, "the message should tell the reader which module failed to import"
+
