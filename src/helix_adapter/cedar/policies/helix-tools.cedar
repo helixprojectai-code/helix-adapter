@@ -11,6 +11,7 @@
 
 // ── Read-only commands ────────────────────────────────────────────────────
 
+// @id: TOOLS-01-allow-readonly-command
 permit(
     principal is Helix::Agent,
     action == Helix::Action::"helix_run_command",
@@ -52,6 +53,7 @@ when {
 // Forbid wins over permit in Cedar, which is what makes this work: `git log` may run, nothing
 // that changes a repository or talks to a remote may.
 
+// @id: TOOLS-02-refuse-git-mutating
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"helix_run_command",
@@ -84,6 +86,7 @@ when {
 // The binary allowlist says `cat` is safe; it says nothing about the argument. Keys and private
 // material are refused by path, because a read is how they leave.
 
+// @id: TOOLS-03-refuse-ssh-and-shadow
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"helix_run_command",
@@ -106,6 +109,7 @@ when {
 // path: `find ~ -name core_key* -exec cat {} +` printed a private key while matching no pattern in
 // this file. Belt to the executor's braces, since the executor is where the argv is known.
 
+// @id: TOOLS-04-refuse-find-exec-and-delete
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"helix_run_command",
@@ -121,6 +125,7 @@ when {
 
 // Key material by name, so a key outside a credential directory is still refused.
 
+// @id: TOOLS-05-refuse-private-key-material-in-command
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"helix_run_command",
@@ -146,12 +151,14 @@ when {
 // only a path that already passed that check reaches this decision, which is why the permit does not
 // restate the root here.
 
+// @id: TOOLS-06-read-repo-file
 permit(
     principal is Helix::Agent,
     action == Helix::Action::"read_repo_file",
     resource is Helix::Environment
 );
 
+// @id: TOOLS-07-refuse-private-key-paths-on-read
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"read_repo_file",
@@ -168,6 +175,7 @@ when {
 
 // ── File writes, confined to the sandbox ─────────────────────────────────
 
+// @id: TOOLS-08-write-into-helix-sandbox
 permit(
     principal is Helix::Agent,
     action == Helix::Action::"helix_write_file",
@@ -180,6 +188,7 @@ when {
 // These are refused wherever the sandbox is: if it is ever moved into one of these trees, the
 // forbid still wins.
 
+// @id: TOOLS-09-refuse-writes-outside-sandbox
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"helix_write_file",

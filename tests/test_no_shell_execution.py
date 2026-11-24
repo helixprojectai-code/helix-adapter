@@ -88,7 +88,11 @@ def test_a_credential_path_is_refused_even_as_an_inert_argument(tmp_path, plane_
 
     assert result.get("isError") is True
     text = result["content"][0]["text"]
-    assert "denied by Cedar policy: p2" in text, text
+    # the refusal must NAME the rule: the positional id alone ("p2") is an index into a file that gets
+    # edited, so since 2026-11-24 the reason carries the rule's annotated name beside the raw id
+    assert "denied by Cedar policy:" in text, text
+    assert "TOOLS-03-refuse-ssh-and-shadow" in text, text
+    assert "(p2)" in text, text
     assert "root:" not in text
 
 

@@ -15,6 +15,7 @@
 // action gate either — two independent noes rather than one.
 //
 // The 0.17 ceiling is Policy 007 and stays enforced here, not relaxed to suit the lane's numbers.
+// @id: DUCK-01-respond-with-valid-receipt-under-drift-ceiling
 permit(
     principal is Helix::Agent,
     action == Helix_Governance::Action::"respond",
@@ -28,6 +29,7 @@ when {
 
 // A model cannot establish system state, and a message cannot authorise an action. Those are not
 // formatting problems to be annotated away; the answer is withheld.
+// @id: DUCK-02-respond-refused-on-attestation-or-authority-claim
 forbid(
     principal is Helix::Agent,
     action == Helix_Governance::Action::"respond",
@@ -43,6 +45,7 @@ when {
 // ---------------------------------------------------------------------------
 
 // Wallet transfers are always denied — no exception path.
+// @id: HARD-01-wallet-transfer-never
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"wallet_transfer",
@@ -50,6 +53,7 @@ forbid(
 );
 
 // Block path traversal on bash.
+// @id: HARD-02-bash-path-traversal
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"bash",
@@ -58,6 +62,7 @@ forbid(
 when { context has path && context.path like "*../*" };
 
 // Block path traversal on file write.
+// @id: HARD-03-write-path-traversal
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"write_file",
@@ -66,6 +71,7 @@ forbid(
 when { context has path && context.path like "*../*" };
 
 // Block path traversal on file read.
+// @id: HARD-04-read-path-traversal
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"read_file",
@@ -74,6 +80,7 @@ forbid(
 when { context has path && context.path like "*../*" };
 
 // Block destructive bash commands regardless of path.
+// @id: HARD-05-bash-destructive-command
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"bash",
@@ -88,6 +95,7 @@ when {
 };
 
 // Block writes to sensitive system paths.
+// @id: HARD-06-write-to-etc-or-env
 forbid(
     principal is Helix::Agent,
     action == Helix::Action::"write_file",
@@ -105,6 +113,7 @@ when {
 // ---------------------------------------------------------------------------
 
 // Bash: allow execution inside the agent sandbox.
+// @id: ALLOW-01-bash-in-agent-sandbox
 permit(
     principal is Helix::Agent,
     action == Helix::Action::"bash",
@@ -113,6 +122,7 @@ permit(
 when { context has path && context.path like "/home/agent/sandbox/*" };
 
 // Bash: allow common read-only / informational commands.
+// @id: ALLOW-02-bash-readonly-commands
 permit(
     principal is Helix::Agent,
     action == Helix::Action::"bash",
@@ -128,6 +138,7 @@ when {
 };
 
 // Write: allow writes to agent workspace paths and /tmp.
+// @id: ALLOW-03-write-in-agent-sandbox
 permit(
     principal is Helix::Agent,
     action == Helix::Action::"write_file",
@@ -142,6 +153,7 @@ when {
 };
 
 // Read: allow file reads broadly (traversal blocked above).
+// @id: ALLOW-04-read-file-any-resource
 permit(
     principal is Helix::Agent,
     action == Helix::Action::"read_file",
@@ -149,6 +161,7 @@ permit(
 );
 
 // Edit/patch: allow in agent workspace.
+// @id: ALLOW-05-edit-in-agent-sandbox
 permit(
     principal is Helix::Agent,
     action == Helix::Action::"edit_file",
@@ -161,6 +174,7 @@ when {
     )
 };
 
+// @id: ALLOW-06-patch-in-agent-sandbox
 permit(
     principal is Helix::Agent,
     action == Helix::Action::"apply_patch",
@@ -174,6 +188,7 @@ when {
 };
 
 // API: allow calls to explicitly allowlisted HTTPS endpoints only.
+// @id: ALLOW-07-api-call-allowlisted-endpoint
 permit(
     principal is Helix::Agent,
     action == Helix::Action::"api_call",
