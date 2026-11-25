@@ -73,6 +73,13 @@ research = ["numpy", "matplotlib", "pandas", "scipy", "numba", "pyyaml"]
 [tool.setuptools.packages.find]
 where = ["src"]
 
+# The policy and schema files are DATA, not code, and setuptools ships only packages unless told otherwise.
+# Without this block the wheel contains cedar/policy.py but no policies/ directory at all — so an installed
+# CedarPolicy() pointed at a default file that was not there. Verified against the built wheel, and against the
+# published 1.7.5 wheel, which has the same gap: this has never shipped, it is not a 2.0 regression.
+[tool.setuptools.package-data]
+"helix_adapter.cedar" = ["policies/*.policy", "policies/*.schema", "policies/*.cedar"]
+
 [tool.pytest.ini_options]
 # `pytest tests/` and `python -m pytest tests/` must resolve the same imports. Without this, the
 # console script puts only `tests/` on sys.path while `-m` additionally puts the current

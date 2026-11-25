@@ -261,3 +261,58 @@ def test_foundry_resolves_to_a_package():
     import foundry
 
     assert getattr(foundry, "__file__", None), "foundry imported as a namespace package (no file)"
+
+
+# --------------------------------------------------------------------------------------
+# Data files: the wheel shipped none of the Cedar policies until 2026-11-25
+# --------------------------------------------------------------------------------------
+
+
+def test_cedar_policy_data_is_declared_for_the_wheel():
+    """A policy file is DATA. setuptools ships packages, not data, unless package-data says so.
+
+    Measured before the fix: the built wheel contained `helix_adapter/cedar/policy.py` and no
+    `policies/` directory at all, so an installed `CedarPolicy()` pointed at a default file that did not
+    exist — fail-closed deny for every action, with a load error rather than `not_configured`. The
+    published 1.7.5 wheel has the same gap, so this never shipped: it is not a 2.0 regression. Every
+    test passed locally because an editable install reads the source tree.
+    """
+    pyproject = tomllib.loads(PYPROJECT.read_text())
+    data = (pyproject.get("tool", {}).get("setuptools", {}).get("package-data") or {})
+    patterns = data.get("helix_adapter.cedar") or []
+    assert patterns, "no package-data declared for helix_adapter.cedar — the wheel will carry no policies"
+
+    policies = SRC / "helix_adapter" / "cedar" / "policies"
+    present = sorted(p.name for p in policies.iterdir() if p.suffix in {".policy", ".schema", ".cedar"})
+    assert present, "no policy files on disk"
+
+    import fnmatch
+
+    for name in present:
+        assert any(fnmatch.fnmatch(name, pat.split("/")[-1]) for pat in patterns), (
+            f"{name} on disk but matched by no package-data pattern — it would not ship"
+        )
+
+
+def test_the_default_policy_and_schema_exist_next_to_the_module():
+    """`CedarPolicy()` with no arguments must resolve to files that are actually there."""
+    from helix_adapter.cedar.policy import DEFAULT_POLICY, DEFAULT_SCHEMA
+
+    assert DEFAULT_POLICY.exists(), f"default policy missing: {DEFAULT_POLICY}"
+    assert DEFAULT_SCHEMA.exists(), f"default schema missing: {DEFAULT_SCHEMA}"
+    assert DEFAULT_POLICY.parent == DEFAULT_SCHEMA.parent
+
+
+def test_no_superseded_policy_file_lingers_in_the_package():
+    """helix.cedar was the pre-2026-06-26 default and stopped parsing when the engine moved on.
+
+    A second policy file beside the live one, in the same directory, is the failure mode where someone
+    edits the wrong file and sees no effect. `helix.policy` is the default; anything else here has to be
+    loaded explicitly by name.
+    """
+    policies = SRC / "helix_adapter" / "cedar" / "policies"
+    stale = policies / "helix.cedar"
+    assert not stale.exists(), (
+        "helix.cedar is back: it was superseded on 2026-06-26 and does not parse under the current engine"
+    )
+

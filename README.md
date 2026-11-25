@@ -198,10 +198,9 @@ print(decision.reason)        # a named rule, e.g. "P2-execution-to-strong (p1)"
 print(decision.policy_hash)   # "6722b0dfc523c944"
 ```
 
-In `foundry/routing.cedar` every rule carries a stable name and the evaluator resolves Cedar's positional policy id into
-it, so a refusal reads `F10-execution-never-cheap (p14)` rather than `p14`. An unnamed rule is a rule an auditor cannot
-cite — which is why the two library policies (`helix.cedar`, `helix-tools.cedar`) should get the same treatment before
-anyone is asked to audit against them.
+Every rule in the shipped policies (`helix.policy`, `helix-tools.cedar`) and in `foundry/routing.cedar` carries a
+stable name, and the evaluator resolves Cedar's positional policy id into it — so a refusal reads
+`HARD-05-bash-destructive-command (p6)` rather than `p6`. An unnamed rule is a rule an auditor cannot cite.
 
 Fail-closed means: a missing or invalid policy file defaults to **deny**, and a policy whose condition *errors* does not
 silently pass — an evaluation error is reported as an error, not as "no match".
