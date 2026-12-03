@@ -2,10 +2,11 @@
 
 # helix-adapter
 
-**Portable constitutional wrapper for any AI model.** Epistemic markers, a label-coverage score, tamper-evident
-receipts, and Cedar policy gating around any OpenAI-compatible backend.
+**Portable constitutional wrapper for any AI model.** Epistemic markers, an unlabelled-fraction score, hash-chained
+receipts (tamper-evident within a chain, not against a rewrite of the chain), and Cedar policy gating around any
+OpenAI-compatible backend.
 
-> **Version note.** This page describes **2.0.1**, which lands **2026-12-04**. `pip install helix-adapter` serves
+> **Version note.** This page describes **2.0.1**, which lands **2026-12-04 UTC**. `pip install helix-adapter` serves
 > **1.7.5** today (`pip index versions helix-adapter` to check yours); for 2.0.1 behaviour before the release, use a
 > clone: `pip install -e .`
 
@@ -14,16 +15,16 @@ pip install helix-adapter            # 1.7.5 today · 2.0.1 on 2026-12-04
 helix-chat --demo                    # no key, no network, no model
 ```
 
-`helix-chat --demo` runs three canned exchanges through the real pipeline — marker extraction, label coverage, sealed
-receipt — with the receipt naming `fixture:no-model` so nothing pretends a model answered. Actual output from this
-tree, abridged (three exchanges, first shown in full; `…` marks cut text):
+`helix-chat --demo` runs three canned exchanges through the real pipeline — marker extraction, the unlabelled
+fraction, sealed receipt — with the receipt naming `fixture:no-model` so nothing pretends a model answered. Actual
+output from this tree, abridged (three exchanges, first shown in full; `…` marks cut text):
 
 ```
 ⚕ Helix adapter — DEMO MODE
 
   No API key is used and nothing leaves this machine.
   The "model" is a CANNED FIXTURE (fixture:no-model), not a live model.
-  What you are seeing is the adapter: epistemic labels, label coverage,
+  What you are seeing is the adapter: epistemic labels, the unlabelled fraction,
   and a sealed receipt — the same code path a live call goes through.
 
   ── 1. what is the boiling point of water at altitude
@@ -31,7 +32,7 @@ tree, abridged (three exchanges, first shown in full; `…` marks cut text):
      roughly 84 kPa, and the saturation temperature at that pressure is about 95 °C, so the boiling
      point falls by roughly 5 °C per 1,500 m. [CONCLUSION] Expect about 95 °C at 1,500 m, not 100 °C.
      labels: CONCLUSION ×1 · FACT ×1 · REASONED ×1
-     label coverage 99.3%  (drift 0.007 = the unlabelled fraction)   receipt: 01dcad7d47ee3305…
+     unlabelled fraction 0.7%  (drift 0.007)   receipt: 7c3f05348cec1cef…
 
   … exchanges 2 and 3 omitted …
 
@@ -68,15 +69,17 @@ User message
    │
    ▼  system message: the task instruction (v1.3) — "begin every sentence with one marker"
    ▼  model call: any OpenAI-compatible backend, supplied by you as model_fn
-   ▼  gate: marker extraction, label-coverage scoring, prompt-echo check
+   ▼  gate: marker extraction, unlabelled-fraction scoring, prompt-echo check
    ▼  receipt: SHA-256 sealed record; in sessions, chained and Merkle-rooted
 ```
 
 **The canon and the served prompt are different instruments, and both are published.** The constitutional canon
 (v1.2) is the charter and the gate's source of invariants; it is **not** the message a call receives. Measured on this
 repo's 16-question lane, the canon as system prompt produced answers the release gate accepted 3 times (mean unlabeled
-fraction 0.411) and a short task instruction 6 times (0.079), every injected test payload refused in both arms. Four
-things belong beside those numbers: at n = 16, three against six is inside chance and is not a ranking; what is
+fraction 0.411) and a short task instruction 6 times (0.079), every injected test payload refused in both arms.
+**"Accepted" here means unlabeled fraction below 0.10 — the `green` tier on the table above — nothing more; it is not a
+truth or usefulness judgement.** Four things belong beside those numbers: at n = 16, three against six is inside
+chance and is not a ranking; what is
 measured is *format compliance under an instruction built to elicit that format*, not answer quality; six accepted
 means **ten of sixteen withheld**; and the per-question records are not committed to this repository, so the claim is
 visible but not reproducible from the tree.
@@ -106,7 +109,8 @@ print(result.receipt)         # sealed dict; see Receipt Format below
 ```python
 from helix_adapter import HelixSession, SQLiteReceiptStore
 
-store = SQLiteReceiptStore()          # ~/.helix/sessions.db
+store = SQLiteReceiptStore()          # ~/.helix/sessions.db — created 0600, owner-only; it is a local
+                                      # trust boundary: anyone with read access can read every receipt
 session = HelixSession(model_fn=call_model, model_name="…", store=store)
 
 r2 = session.send("How does that relate to Bell's theorem?")
@@ -123,9 +127,10 @@ session.merkle_proof(0)   # inclusion proof, verifiable without the session obje
 
 `[FACT]` ✅ · `[REASONED]` 🔗 · `[HYPOTHESIS]` 🧪 · `[UNCERTAIN]` ❓ · `[CONCLUSION]` 🏁
 
-Each marker carries a fixed glyph as a visual audit cue. For English the bare `[FACT]` is valid; for non-English
-responses the glyph is **required** and paired with the bracketed label in that language (`✅[事实]`). Only the glyph is
-load-bearing for parsing. Enforced by `check_glyph_pairing()` in `markers.py`.
+Each marker carries a fixed glyph as a visual audit cue. **Parser contract:** in English, a bare bracketed label
+(`[FACT]`) is accepted; in any other language the glyph is required and must be paired with the bracketed label in
+that language (`✅[事实]`). The glyph is the load-bearing token where pairing is required; the bracketed label alone is
+the English form. Enforced by `check_glyph_pairing()` in `markers.py`.
 
 **Unlabeled fraction** — the fraction of substantive statements carrying no marker: 0.0 fully labeled, 1.0 none. The
 fields stay `drift` (single response) and `drift_score` (receipt) for API stability. Earlier releases called it "marker
@@ -195,7 +200,7 @@ decision = policy.evaluate(
 
 print(decision.authorized)    # True
 print(decision.reason)        # a named rule, e.g. "P2-execution-to-strong (p1)"
-print(decision.policy_hash)   # "6722b0dfc523c944"
+print(decision.policy_hash)   # "6722b0dfc523c944" — truncated SHA-256, shown short for legibility
 ```
 
 Every rule in the shipped policies (`helix.policy`, `helix-tools.cedar`) and in `foundry/routing.cedar` carries a
@@ -210,8 +215,8 @@ silently pass — an evaluation error is reported as an error, not as "no match"
 ## Foundry — Cedar-routed multi-model pool
 
 A separate application in this repository (`foundry/`), not part of the installed package. Cedar evaluates the request
-context and routes to a configured pool; the decision is a policy evaluation, not a classifier call. It adds no *model*
-latency — the evaluation's own cost is not benchmarked here.
+context and routes to a configured pool; the decision is a policy evaluation, not a classifier call. It adds no model
+call — the evaluation's own cost is not benchmarked here.
 
 ```bash
 cd foundry && HELIX_DEPLOYMENT=azure python3 foundry.py   # → http://localhost:8800
@@ -239,6 +244,11 @@ enforced, and a configured Cedar gate still refused. It does **not** mean the mo
 mean the claims are true — a false statement labelled `[FACT]` passes every check in this adapter, which is the known
 limit, not an oversight. The payload set and per-payload outcomes are not in this repository: read this as a record of
 work done, not a reproducible result.
+
+**What `constitutional_compliant: true` in a receipt actually asserts** — and nothing more: that the markers were
+present and parseable, glyph pairing passed where it is required, and the served prompt matched the prompt the receipt
+records (the `prompt-echo check`). It does **not** mean Cedar authorised the call — `cedar.active: false` and
+`constitutional_compliant: true` co-occur in the demo above — and it does not mean the answer is true.
 
 ---
 
@@ -271,6 +281,9 @@ The research and component trees share a repository and a constitution with the 
 **[CHANGELOG.md](CHANGELOG.md)** · **[RELEASE_NOTES_2.0.1.md](RELEASE_NOTES_2.0.1.md)**
 
 > *"The model suggests. Cedar decides. The receipt proves."*
+
+*(Read the tagline with the body's scoping, not instead of it: **the model suggests; Cedar gates actions and abstains
+when unconfigured; the receipt records what was said and who said it — not that it is true.**)*
 
 *(The house register — the lattice salute and its emoji — lives in [docs/internal/tone.md](docs/internal/tone.md) so
 the front door reads in plain English. Nothing was deleted; the Duck stays.)*

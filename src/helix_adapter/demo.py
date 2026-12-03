@@ -46,7 +46,7 @@ BANNER = """\
 
   No API key is used and nothing leaves this machine.
   The "model" is a CANNED FIXTURE ({model}), not a live model.
-  What you are seeing is the adapter: epistemic labels, label coverage,
+  What you are seeing is the adapter: epistemic labels, the unlabelled fraction,
   and a sealed receipt — the same code path a live call goes through.
 """
 

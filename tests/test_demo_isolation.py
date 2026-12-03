@@ -49,7 +49,7 @@ def _run_isolated(entry: str) -> subprocess.CompletedProcess:
 def test_demo_runs_with_every_optional_dependency_missing():
     result = _run_isolated("from helix_adapter.demo import run_demo\nraise SystemExit(run_demo())")
     assert result.returncode == 0, result.stderr[-1200:]
-    assert "label coverage" in result.stdout
+    assert "unlabelled fraction" in result.stdout
     assert "fixture:no-model" in result.stdout
 
 
@@ -87,8 +87,8 @@ def test_the_control_proves_the_real_demo_really_ran():
     """And the other half: the demo test must be looking at real output, not an empty exit."""
     result = _run_isolated("from helix_adapter.demo import run_demo\nraise SystemExit(run_demo())")
     assert result.returncode == 0
-    # Count the per-exchange FIGURES, not the phrase: the banner also says "label coverage", so a
+    # Count the per-exchange FIGURES, not the phrase: the banner also says "unlabelled fraction", so a
     # substring count reads 4 for three exchanges. (Same defect as a `grep -c` that counts lines.)
-    figures = re.findall(r"label coverage \d+\.\d+%", result.stdout)
+    figures = re.findall(r"unlabelled fraction \d+\.\d+%", result.stdout)
     assert len(figures) == 3, figures
     assert "the sealed receipt behind the last answer" in result.stdout

@@ -121,8 +121,8 @@ def describe_coverage(drift: float) -> str:
     again.
     """
     return (
-        f"label coverage {(1.0 - float(drift)) * 100:.1f}%"
-        f"  (drift {float(drift):.3f} = the unlabelled fraction)"
+        f"unlabelled fraction {float(drift) * 100:.1f}%"
+        f"  (drift {float(drift):.3f})"
     )
 
 
