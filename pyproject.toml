@@ -32,7 +32,10 @@ classifiers = [
     "Topic :: Security",
 ]
 dependencies = [
-    "cedar_python",
+    # PINNED to the 0.1 series on purpose. cedar-python is at 0.1.4 and semver lets a 0.x MINOR break the
+    # API — the policy gate would then fail on a fresh install with nothing changed on our side. The gate is
+    # a security boundary, so it gets a compatible-range rather than an open requirement.
+    "cedar_python>=0.1.4,<0.2",
     # `helix-chat` is a console script this package ships, and it builds an OpenAI-compatible
     # client. Its dependency therefore belongs here and not in [widget]: the README's own first
     # command (`pip install helix-adapter`, then `helix-chat`) failed with ModuleNotFoundError

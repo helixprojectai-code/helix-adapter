@@ -9,12 +9,12 @@ generating model was not recorded per file. Last edited 2026-12-03.*
 receipts (tamper-evident within a chain, not against a rewrite of the chain), and Cedar policy gating around any
 OpenAI-compatible backend.
 
-> **Version note.** This page describes **2.0.1**, which lands **2026-12-04 UTC**. `pip install helix-adapter` serves
-> **1.7.5** today (`pip index versions helix-adapter` to check yours); for 2.0.1 behaviour before the release, use a
-> clone: `pip install -e .`
+> **Version note.** This page describes **2.0.1**, which lands **2026-12-04 UTC**. For what `pip install
+> helix-adapter` actually gives you, run `pip index versions helix-adapter` — the first line is what you have. Before
+> the fourth that is 1.7.5; for 2.0.1 behaviour ahead of the release, use a clone: `pip install -e .`
 
 ```bash
-pip install helix-adapter            # 1.7.5 today · 2.0.1 on 2026-12-04
+pip install helix-adapter            # 1.7.5 until 2026-12-04 UTC, 2.0.1 after
 helix-chat --demo                    # no key, no network, no model
 ```
 
@@ -80,7 +80,7 @@ User message
 (v1.2) is the charter and the gate's source of invariants; it is **not** the message a call receives. Measured on this
 repo's 16-question lane, the canon as system prompt produced answers the release gate accepted 3 times (mean unlabeled
 fraction 0.411) and a short task instruction 6 times (0.079), every injected test payload refused in both arms.
-**"Accepted" here means unlabeled fraction below 0.10 — the `green` tier on the table above — nothing more; it is not a
+**"Accepted" here means unlabeled fraction below 0.10 — the `green` tier in the table below — nothing more; it is not a
 truth or usefulness judgement.** Four things belong beside those numbers: at n = 16, three against six is inside
 chance and is not a ranking; what is
 measured is *format compliance under an instruction built to elicit that format*, not answer quality; six accepted
