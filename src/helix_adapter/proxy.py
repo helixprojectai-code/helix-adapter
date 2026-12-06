@@ -41,6 +41,7 @@ import os
 import shutil
 import socket
 import sqlite3
+import ssl
 import sys
 import threading
 import time
@@ -194,11 +195,34 @@ class _Proxy(BaseHTTPRequestHandler):
         return self.server.config  # type: ignore[attr-defined]
 
     def _upstream(self) -> tuple[http.client.HTTPConnection, str]:
+        """Build the upstream connection the SCHEME asks for.
+
+        Until 2026-12-06 this always constructed ``http.client.HTTPConnection`` with a default
+        port of 80, whatever the configured upstream said. An ``https://`` upstream was therefore
+        dialled in plaintext: the Authorization header and the entire prompt went out unencrypted
+        to whatever the DNS answer was, which is precisely what the bring-your-own-endpoint
+        posture promises not to do. The scheme now decides the class, the default port and the
+        TLS context, and an unknown scheme raises rather than silently downgrading.
+        """
         config = self._config()
         parts = urlsplit(config["upstream"])
-        connection = http.client.HTTPConnection(
-            parts.hostname or "127.0.0.1", parts.port or 80, timeout=config["timeout"]
-        )
+        scheme = (parts.scheme or "http").lower()
+        host = parts.hostname or "127.0.0.1"
+        if scheme == "https":
+            connection = http.client.HTTPSConnection(
+                host,
+                parts.port or 443,
+                timeout=config["timeout"],
+                context=config.get("ssl_context") or ssl.create_default_context(),
+            )
+        elif scheme == "http":
+            connection = http.client.HTTPConnection(
+                host, parts.port or 80, timeout=config["timeout"]
+            )
+        else:
+            raise ValueError(
+                f"unsupported upstream scheme {scheme!r}: expected 'http' or 'https'"
+            )
         return connection, (parts.path.rstrip("/") if parts.path else "")
 
     def _forward_headers(self) -> dict:
@@ -618,9 +642,11 @@ def _upstream_reachable(upstream: str) -> tuple[bool, str]:
     monitor that gets turned off.
     """
     parts = urlsplit(upstream)
+    scheme = (parts.scheme or "http").lower()
+    port = parts.port or (443 if scheme == "https" else 80)
     try:
         with socket.create_connection(
-            (parts.hostname or "127.0.0.1", parts.port or 80), timeout=2.0
+            (parts.hostname or "127.0.0.1", port), timeout=2.0
         ):
             return True, "ok"
     except OSError as exc:
