@@ -117,6 +117,12 @@ def _describe_call(name: str, context: Optional[dict]) -> str:
     return f"{name} " + " ".join(parts) if parts else name
 
 
+#: The temperature this adapter hands the model when the caller does not choose one. Pinned here,
+#: not inlined, so a run can state what it used and two arms of a comparison cannot silently diverge
+#: on a second literal in another module. The value travels onto every receipt.
+DEFAULT_TEMPERATURE = 0.7
+
+
 class HelixAdapter:
     """
     Constitutional wrapper for any AI model with optional Cedar action gating.
@@ -291,7 +297,10 @@ class HelixAdapter:
     # ------------------------------------------------------------------ #
 
     def chat(
-        self, message: str, temperature: float = 0.7, system_prompt: str | None = None
+        self,
+        message: str,
+        temperature: float = DEFAULT_TEMPERATURE,
+        system_prompt: str | None = None,
     ) -> ChatResult:
         """Send a message through the wrapper (Duck Gate).
 
