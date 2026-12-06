@@ -76,5 +76,7 @@ def test_the_demo_output_states_coverage_in_the_right_direction(capsys):
     assert len(pairs) == 3, f"expected one fraction line per fixture, got {len(pairs)}"
     for shown, drift in pairs:
         assert float(shown) == pytest.approx(float(drift) * 100, abs=0.05)
-        assert float(shown) < 10.0, "the fixtures are fully labelled; the unlabelled fraction must read low"
+        assert (
+            float(shown) < 10.0
+        ), "the fixtures are fully labelled; the unlabelled fraction must read low"
     assert "marker coverage" not in out

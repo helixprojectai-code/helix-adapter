@@ -132,8 +132,8 @@ def test_batch_with_strict_drift_takes_the_strong_pool():
     """Custodian's call, 2026-11-22: 'batch but strict' is a coherent intent, not an error.
 
     P3 hands the cheap pool to batch work that tolerates relaxed drift. Batch declaring drift BELOW
-    0.10 matched nothing and fell to the static table; P11 names the strong pool for it, and F15 keeps
-    the cheap pool shut even when a write action would otherwise permit it through P4.
+    0.10 matched nothing and fell to the static table; P11 names the strong pool for it, and F15
+    keeps the cheap pool shut even when a write action would otherwise permit it through P4.
     """
     strict = foundry.cedar_route({"priority": "batch", "drift_tolerance": 0.05})
     assert strict["pool"] == "high_capability", strict
@@ -149,13 +149,15 @@ def test_an_undeclared_request_is_routed_by_policy_with_a_policy_hash():
     A context declaring nothing routing-relevant used to match no permit and fall through to
     ACTION_MODEL_MAP with a blank policy_hash, so the receipt could not say why it routed where it
     did. P8 now names the strong pool for exactly that shape, and F13 closes the cheap pool, so the
-    route is deterministic and auditable. In the azure deployment the old static fallback resolved to
-    deepseek-4-pro, which is pool_map["high_capability"] — the model does not change; only the
+    route is deterministic and auditable. In the azure deployment the old static fallback resolved
+    to deepseek-4-pro, which is pool_map["high_capability"] — the model does not change; only the
     receipt does.
     """
     route = foundry.cedar_route({})
     assert route["pool"] == "high_capability", route
-    assert route["policy_hash"], "a policy decision must carry the policy hash the static route lacked"
+    assert route[
+        "policy_hash"
+    ], "a policy decision must carry the policy hash the static route lacked"
     assert route["matched_policy"].startswith("high_capability")
 
 
@@ -176,10 +178,10 @@ def test_an_unrecognised_action_type_routes_to_the_documented_default():
 def test_a_declared_low_complexity_is_served_cheaply_by_policy():
     """Custodian's call, 2026-11-22: the declared number means what it says in both directions.
 
-    `task_complexity: 3` used to match no permit and be served by the strong model through the static
-    table, so a low declaration bought nothing. P10 routes it to the cheap pool, with a policy hash.
-    The safety rows are unaffected: F1 (>= 8), F10 (execution) and F11/F12 (gates) all outrank it, so
-    declared-low execution work still goes to the strong pool (asserted below).
+    `task_complexity: 3` used to match no permit and be served by the strong model through the
+    static table, so a low declaration bought nothing. P10 routes it to the cheap pool, with a
+    policy hash. The safety rows are unaffected: F1 (>= 8), F10 (execution) and F11/F12 (gates) all
+    outrank it, so declared-low execution work still goes to the strong pool (asserted below).
     """
     cheap = foundry.cedar_route({"task_complexity": 3, "action_type": "summarize"})
     assert cheap["pool"] == "cost_optimized", cheap

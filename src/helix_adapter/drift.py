@@ -120,10 +120,7 @@ def describe_coverage(drift: float) -> str:
     "marker coverage 0.000". One formatter, called by both, so the two surfaces cannot drift apart
     again.
     """
-    return (
-        f"unlabelled fraction {float(drift) * 100:.1f}%"
-        f"  (drift {float(drift):.3f})"
-    )
+    return f"unlabelled fraction {float(drift) * 100:.1f}%" f"  (drift {float(drift):.3f})"
 
 
 def compute_running_drift(exchanges: list[dict], method: str = "char") -> float:

@@ -961,9 +961,11 @@ async def get_traffic_view(limit: int = 200):
     from helix_adapter import traffic as traffic_view
 
     calls = traffic_view.read_calls(TRAFFIC_LOG, limit=limit)
-    return HTMLResponse(traffic_view.render_html(
-        traffic_view.rows_for_table(calls, limit=limit),
-        traffic_view.summarise(calls)))
+    return HTMLResponse(
+        traffic_view.render_html(
+            traffic_view.rows_for_table(calls, limit=limit), traffic_view.summarise(calls)
+        )
+    )
 
 
 @app.get("/health")

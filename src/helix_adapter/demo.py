@@ -34,10 +34,9 @@ Usage:
 
 from __future__ import annotations
 
-from .prompt import LANE_SYSTEM_PROMPT
-
 from .adapter import HelixAdapter
 from .drift import describe_coverage
+from .prompt import LANE_SYSTEM_PROMPT
 
 MODEL_NAME = "fixture:no-model"
 
@@ -121,11 +120,11 @@ DEMO_RECEIPT_FIELDS = (
 def abridged_receipt(receipt: dict) -> dict:
     """The receipt as a VALID json document, with long VALUES shortened.
 
-    The excerpt used to be `json.dumps(receipt)[:1200]` — a character slice, so it ended mid-string and did not
-    parse, and because the served prompt is a long string early in the record, the visible part was dominated by
-    that one value. Abridge values, never the document: a reader who copies this gets something a parser accepts,
-    and the field that matters most (what the model was actually handed) is represented by its length rather than
-    swallowing the page.
+    The excerpt used to be `json.dumps(receipt)[:1200]` — a character slice, so it ended mid-string
+    and did not parse, and because the served prompt is a long string early in the record, the
+    visible part was dominated by that one value. Abridge values, never the document: a reader who
+    copies this gets something a parser accepts, and the field that matters most (what the model was
+    actually handed) is represented by its length rather than swallowing the page.
     """
     out: dict = {}
     for key in DEMO_RECEIPT_FIELDS:
@@ -138,7 +137,8 @@ def abridged_receipt(receipt: dict) -> dict:
     served = receipt.get("constitutional_prompt")
     if isinstance(served, str):
         out["constitutional_prompt"] = (
-            f"<{len(served)} chars — the text served as the system message; not printed in the demo>"
+            f"<{len(served)} chars — the text served as the system message; "
+            f"not printed in the demo>"
         )
     out["_omitted_fields"] = sorted(k for k in receipt if k not in out)
     return out
