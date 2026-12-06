@@ -149,11 +149,13 @@ class CedarPolicy:
         return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
     def _annotated_names(self) -> dict:
-        """Map Cedar's positional policy ids (p0, p1, ...) to the @id annotations written in the file.
+        """Map Cedar's positional policy ids (p0, p1, ...) to the @id annotations written in the
+        file.
 
-        The evaluator reports a forbid as bare ``p14``, which in a receipt names nothing a reader can act
-        on. Every rule in routing.cedar carries ``@id("<stable-name>")`` in file order, so the positional
-        id is translatable: p<N> is the Nth permit/forbid block. Resolved once, cached.
+        The evaluator reports a forbid as bare ``p14``, which in a receipt names nothing a reader
+        can act on. Every rule in routing.cedar carries ``@id("<stable-name>")`` in file order, so
+        the positional id is translatable: p<N> is the Nth permit/forbid block. Resolved once,
+        cached.
         """
         if getattr(self, "_id_names", None) is not None:
             return self._id_names
@@ -163,7 +165,7 @@ class CedarPolicy:
             blocks = list(re.finditer(r"^(permit|forbid)\(", text, re.M))
             for i, m in enumerate(blocks):
                 line_start = text.rfind("\n", 0, m.start()) + 1
-                before = text[max(0, line_start - 200):line_start]
+                before = text[max(0, line_start - 200) : line_start]
                 ann = re.findall(r"//\s*@id:\s*([A-Za-z0-9._-]+)", before)
                 if ann:
                     names[f"p{i}"] = ann[-1]
@@ -173,7 +175,8 @@ class CedarPolicy:
         return names
 
     def _name_reasons(self, reason_str: str) -> str:
-        """Rewrite positional ids in a reason string to their annotated names, preserving the raw id."""
+        """Rewrite positional ids in a reason string to their annotated names, preserving the
+        raw id."""
         names = self._annotated_names()
         if not names:
             return reason_str
@@ -188,11 +191,13 @@ class CedarPolicy:
         try:
             import cedar  # noqa: F401
         except ImportError:
-            # cedar_python is a CORE dependency (pyproject [project].dependencies), not an extra, so a
-            # missing bindings module means a broken or partial install rather than an unselected extra.
-            # The old message sent users to 'helix-adapter[cedar]', an extra that does not exist.
+            # cedar_python is a CORE dependency (pyproject [project].dependencies), not an extra, so
+            # a missing bindings module means a broken or partial install rather than an unselected
+            # extra. The old message sent users to 'helix-adapter[cedar]', an extra that does not
+            # exist.
             msg = (
-                "the cedar_python bindings did not import — fail-closed mode. They are a core dependency "
+                "the cedar_python bindings did not import — fail-closed mode. They are a core "
+                "dependency "
                 "of helix-adapter, so this usually means a partial install: "
                 "`pip install --force-reinstall cedar_python`, or `pip install -e .` from a clone."
             )

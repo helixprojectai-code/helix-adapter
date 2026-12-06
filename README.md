@@ -255,6 +255,27 @@ records (the `prompt-echo check`). It does **not** mean Cedar authorised the cal
 
 ---
 
+## The inference proxy — the scheme decides the connection
+
+The proxy that fronts a caller's own endpoint dials **by scheme**, not by hope:
+
+| configured upstream | connection | default port |
+|---|---|---|
+| `https://…` | `HTTPSConnection` with `ssl.create_default_context()` | 443 |
+| `http://…` | `HTTPConnection` | 80 |
+| anything else | raises `ValueError` — no silent downgrade | — |
+
+`_upstream_reachable()` applies the same rule, so a health probe cannot report an https-only provider unreachable
+by knocking on port 80. An optional `ssl_context` on the server config lets a caller supply its own trust store.
+
+**TLS is supported, not default.** The shipped default upstream is `http://127.0.0.1:11435`, which is correct for
+a local gate on the same host and is not a TLS path. Configuring an `https://` upstream is what puts TLS on the
+wire — and before 2.0.2 that configuration was silently downgraded to plaintext, `Authorization` header and
+prompt included. See `RELEASE_NOTES_2.0.2.md`; the behaviour is pinned by six tests in `tests/test_proxy_tls.py`,
+one of which asserts the upstream socket **was an `SSLSocket`** rather than trusting the code path to be right.
+
+---
+
 ## Compatibility
 
 Any backend that accepts OpenAI-format messages: hosted frontier models, local Llama-class via Ollama/LM Studio/vLLM,
@@ -268,7 +289,7 @@ model, is the verified surface**), no third-party model is claimed as verified a
 | path | kind | what it is |
 |---|---|---|
 | `src/helix_adapter/` | **product** | the installed package: adapter, session, markers, receipts, Cedar gating |
-| `tests/` | **product** | 496 tests; the served-prompt and routing-gate tests pin behaviour, not prose |
+| `tests/` | **product** | 518 tests, collected 2026-12-06 (was 496 at 2.0.1); the served-prompt and routing-gate tests pin behaviour, not prose |
 | `widget/` | **application** | the web lane (published on `/prompt`: served instruction, canon, `canon_version`) — clone to run |
 | `foundry/` | **application** | Cedar-routed multi-model pool + deployments configs |
 | `CORE/plop-bridge/` | **reference** | IMU geometry bridge, production v1.0.10; 50 h soak at flat ~75 MB RSS, 42 tests (`docs/CORE_PLOP.md`) |
@@ -281,7 +302,7 @@ The research and component trees share a repository and a constitution with the 
 ---
 
 **→ [QUICKSTART.md](QUICKSTART.md)** for a FastAPI walkthrough · **[ARCHITECTURE.md](ARCHITECTURE.md)** ·
-**[CHANGELOG.md](CHANGELOG.md)** · **[RELEASE_NOTES_2.0.1.md](RELEASE_NOTES_2.0.1.md)**
+**[CHANGELOG.md](CHANGELOG.md)** · **[RELEASE_NOTES_2.0.2.md](RELEASE_NOTES_2.0.2.md)** · **[RELEASE_NOTES_2.0.1.md](RELEASE_NOTES_2.0.1.md)**
 
 > *"The model suggests. Cedar decides. The receipt proves."*
 

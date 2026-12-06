@@ -1150,7 +1150,7 @@ class RoutedChatRequest(BaseModel):
 
 class SessionStartRequest(BaseModel):
     action: str = "analyze"
-    task_complexity: int | None = None   # see RoutedChatRequest: absence must stay absent
+    task_complexity: int | None = None  # see RoutedChatRequest: absence must stay absent
     drift_tolerance: float = 0.10
     action_type: str | None = None
     priority: str = "interactive"

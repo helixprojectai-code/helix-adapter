@@ -932,6 +932,42 @@ async def get_receipts(limit: int = 50, _auth: None = Depends(require_operator_k
     return _load_receipts(limit)
 
 
+# --------------------------------------------------------------------------- #
+# Tunnel traffic — what the harness shipped, as opposed to what was decided.
+#
+# The receipt answers "what did this node decide and seal"; this answers "what left the machine
+# on the way in". Metadata only: request bodies are never stored here and never served, because a
+# viewer that serves prompts is a viewer that leaks them.
+# --------------------------------------------------------------------------- #
+
+TRAFFIC_LOG = Path(os.environ.get("HELIX_TRAFFIC_LOG", "~/.apeek/calls.jsonl")).expanduser()
+
+
+@app.get("/traffic")
+async def get_traffic(limit: int = 200, _auth: None = Depends(require_operator_key)):
+    from helix_adapter import traffic as traffic_view
+
+    calls = traffic_view.read_calls(TRAFFIC_LOG, limit=limit)
+    return {
+        "log": str(TRAFFIC_LOG),
+        "present": TRAFFIC_LOG.exists(),
+        "summary": traffic_view.summarise(calls),
+        "rows": traffic_view.rows_for_table(calls, limit=limit),
+    }
+
+
+@app.get("/traffic/view", response_class=HTMLResponse)
+async def get_traffic_view(limit: int = 200):
+    from helix_adapter import traffic as traffic_view
+
+    calls = traffic_view.read_calls(TRAFFIC_LOG, limit=limit)
+    return HTMLResponse(
+        traffic_view.render_html(
+            traffic_view.rows_for_table(calls, limit=limit), traffic_view.summarise(calls)
+        )
+    )
+
+
 @app.get("/health")
 @app.get("/api/health")
 async def health():
