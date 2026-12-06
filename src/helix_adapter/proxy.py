@@ -220,9 +220,7 @@ class _Proxy(BaseHTTPRequestHandler):
                 host, parts.port or 80, timeout=config["timeout"]
             )
         else:
-            raise ValueError(
-                f"unsupported upstream scheme {scheme!r}: expected 'http' or 'https'"
-            )
+            raise ValueError(f"unsupported upstream scheme {scheme!r}: expected 'http' or 'https'")
         return connection, (parts.path.rstrip("/") if parts.path else "")
 
     def _forward_headers(self) -> dict:
@@ -645,9 +643,7 @@ def _upstream_reachable(upstream: str) -> tuple[bool, str]:
     scheme = (parts.scheme or "http").lower()
     port = parts.port or (443 if scheme == "https" else 80)
     try:
-        with socket.create_connection(
-            (parts.hostname or "127.0.0.1", port), timeout=2.0
-        ):
+        with socket.create_connection((parts.hostname or "127.0.0.1", port), timeout=2.0):
             return True, "ok"
     except OSError as exc:
         return False, f"{type(exc).__name__}: {exc}"

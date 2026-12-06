@@ -57,8 +57,9 @@ def summarise(calls: Iterable[dict[str, Any]]) -> dict[str, Any]:
     """Aggregate a list of call records into the numbers worth looking at first."""
     calls = list(calls)
     hosts = Counter(c.get("host") or "?" for c in calls if not c.get("decision"))
-    models = Counter((c.get("req") or {}).get("model") or "?" for c in calls
-                     if not c.get("decision"))
+    models = Counter(
+        (c.get("req") or {}).get("model") or "?" for c in calls if not c.get("decision")
+    )
     denied = Counter(c.get("host") or "?" for c in calls if c.get("decision") == "deny")
     sampling: Counter = Counter()
     tools: Counter = Counter()
@@ -82,8 +83,7 @@ def summarise(calls: Iterable[dict[str, Any]]) -> dict[str, Any]:
             without_system += 1
         usage = call.get("usage") or {}
         prompt_tokens += int(usage.get("prompt_tokens") or usage.get("input_tokens") or 0)
-        completion_tokens += int(usage.get("completion_tokens")
-                                 or usage.get("output_tokens") or 0)
+        completion_tokens += int(usage.get("completion_tokens") or usage.get("output_tokens") or 0)
     total = prompt_tokens + completion_tokens
     return {
         "calls": sum(1 for c in calls if not c.get("decision")),
@@ -108,10 +108,19 @@ def rows_for_table(calls: Iterable[dict[str, Any]], limit: int = 200) -> list[di
     rows: list[dict[str, Any]] = []
     for call in list(calls)[-limit:]:
         if call.get("decision"):
-            rows.append({"ts": call.get("ts", ""), "host": call.get("host", ""),
-                         "path": "-", "status": "denied", "ms": "-",
-                         "model": "-", "sampling": call.get("reason", ""),
-                         "messages": "-", "tokens": "-"})
+            rows.append(
+                {
+                    "ts": call.get("ts", ""),
+                    "host": call.get("host", ""),
+                    "path": "-",
+                    "status": "denied",
+                    "ms": "-",
+                    "model": "-",
+                    "sampling": call.get("reason", ""),
+                    "messages": "-",
+                    "tokens": "-",
+                }
+            )
             continue
         req = call.get("req") or {}
         sampling = req.get("sampling") or {}
@@ -121,34 +130,48 @@ def rows_for_table(calls: Iterable[dict[str, Any]], limit: int = 200) -> list[di
             pin = usage.get("prompt_tokens", usage.get("input_tokens"))
             pout = usage.get("completion_tokens", usage.get("output_tokens"))
             tokens = f"{pin}/{pout}" if pin is not None or pout is not None else ""
-        rows.append({
-            "ts": call.get("ts", ""),
-            "host": call.get("host", ""),
-            "path": (call.get("path") or "")[:60],
-            "status": call.get("status", ""),
-            "ms": call.get("ms_total", ""),
-            "model": req.get("model", ""),
-            "sampling": ", ".join(f"{k}={(req.get('sampling') or {})[k]}"
-                                  for k in sorted(sampling)),
-            "messages": req.get("messages", ""),
-            "tokens": tokens,
-        })
+        rows.append(
+            {
+                "ts": call.get("ts", ""),
+                "host": call.get("host", ""),
+                "path": (call.get("path") or "")[:60],
+                "status": call.get("status", ""),
+                "ms": call.get("ms_total", ""),
+                "model": req.get("model", ""),
+                "sampling": ", ".join(
+                    f"{k}={(req.get('sampling') or {})[k]}" for k in sorted(sampling)
+                ),
+                "messages": req.get("messages", ""),
+                "tokens": tokens,
+            }
+        )
     return rows
 
 
 def render_html(rows: list[dict[str, Any]], summary: dict[str, Any]) -> str:
     """A plain table, no JavaScript, no external assets."""
-    head = ("<h2>Tunnel traffic</h2>"
-            "<p>Metadata only. Request bodies are never stored or served by this view.</p>")
-    keys = ("calls", "denials", "prompt_tokens", "completion_tokens", "prompt_share",
-            "mean_system_bytes", "calls_with_system", "calls_without_system")
+    head = (
+        "<h2>Tunnel traffic</h2>"
+        "<p>Metadata only. Request bodies are never stored or served by this view.</p>"
+    )
+    keys = (
+        "calls",
+        "denials",
+        "prompt_tokens",
+        "completion_tokens",
+        "prompt_share",
+        "mean_system_bytes",
+        "calls_with_system",
+        "calls_without_system",
+    )
     facts = "".join(f"<li><b>{k}</b>: {summary.get(k)}</li>" for k in keys)
     hosts = ", ".join(f"{k} ({v})" for k, v in (summary.get("hosts") or {}).items()) or "-"
     denied = ", ".join(f"{k} ({v})" for k, v in (summary.get("denied_hosts") or {}).items()) or "-"
     cols = ("ts", "host", "path", "status", "ms", "model", "sampling", "messages", "tokens")
     thead = "".join(f"<th>{c}</th>" for c in cols)
     body = "".join(
-        "<tr>" + "".join(f"<td>{r.get(c, '')}</td>" for c in cols) + "</tr>" for r in rows)
+        "<tr>" + "".join(f"<td>{r.get(c, '')}</td>" for c in cols) + "</tr>" for r in rows
+    )
     return f"""{head}
 <ul>{facts}<li><b>hosts</b>: {hosts}</li><li><b>denied</b>: {denied}</li></ul>
 <table border="1" cellpadding="4" cellspacing="0">

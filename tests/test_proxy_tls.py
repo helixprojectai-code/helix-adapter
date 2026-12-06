@@ -96,9 +96,24 @@ def tls_upstream(tmp_path):
     cert = tmp_path / "cert.pem"
     key = tmp_path / "key.pem"
     subprocess.run(
-        ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
-         "-subj", "/CN=127.0.0.1", "-keyout", str(key), "-out", str(cert)],
-        check=True, capture_output=True,
+        [
+            "openssl",
+            "req",
+            "-x509",
+            "-newkey",
+            "rsa:2048",
+            "-nodes",
+            "-days",
+            "1",
+            "-subj",
+            "/CN=127.0.0.1",
+            "-keyout",
+            str(key),
+            "-out",
+            str(cert),
+        ],
+        check=True,
+        capture_output=True,
     )
     seen = {}
 
@@ -150,7 +165,9 @@ def test_request_to_https_upstream_completes_over_tls(tmp_path, tls_upstream):
         connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
         body = b'{"model":"m","messages":[]}'
         connection.request(
-            "POST", "/v1/chat/completions", body=body,
+            "POST",
+            "/v1/chat/completions",
+            body=body,
             headers={"Content-Type": "application/json", "Authorization": "Bearer test-key"},
         )
         response = connection.getresponse()

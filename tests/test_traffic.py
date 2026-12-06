@@ -20,28 +20,54 @@ def _write(tmp_path, rows):
 
 
 CALL_WITH_SYSTEM = {
-    "ts": "2026-12-06T14:55:21.000+00:00", "client": "127.0.0.1", "method": "POST",
-    "host": "api.deepseek.com", "path": "/v1/chat/completions", "tls": True, "status": 200,
-    "ms_total": 900, "ms_first_byte": 500,
-    "req": {"model": "deepseek-flash", "bytes": 78000, "json": True,
-            "json_keys": ["messages", "model", "stream"],
-            "sampling": {"max_tokens": 4096, "temperature": 0.0},
-            "messages": 3, "roles": ["system", "user", "assistant"],
-            "tools": 12, "system_bytes": 70000, "system_sha16": "abcdef0123456789"},
-    "resp_bytes": 512, "usage": {"prompt_tokens": 19527, "completion_tokens": 2},
+    "ts": "2026-12-06T14:55:21.000+00:00",
+    "client": "127.0.0.1",
+    "method": "POST",
+    "host": "api.deepseek.com",
+    "path": "/v1/chat/completions",
+    "tls": True,
+    "status": 200,
+    "ms_total": 900,
+    "ms_first_byte": 500,
+    "req": {
+        "model": "deepseek-flash",
+        "bytes": 78000,
+        "json": True,
+        "json_keys": ["messages", "model", "stream"],
+        "sampling": {"max_tokens": 4096, "temperature": 0.0},
+        "messages": 3,
+        "roles": ["system", "user", "assistant"],
+        "tools": 12,
+        "system_bytes": 70000,
+        "system_sha16": "abcdef0123456789",
+    },
+    "resp_bytes": 512,
+    "usage": {"prompt_tokens": 19527, "completion_tokens": 2},
     "auth": {"header": "authorization", "present": True, "sha16": "b5fb92363112a5a1"},
 }
 
 CALL_NO_SYSTEM = {
-    "ts": "2026-12-06T14:56:00.000+00:00", "host": "api.deepseek.com", "path": "/v1/models",
-    "status": 200, "ms_total": 120,
-    "req": {"model": "deepseek-flash", "bytes": 94, "json": True, "messages": 1,
-            "sampling": {"max_tokens": 16}},
+    "ts": "2026-12-06T14:56:00.000+00:00",
+    "host": "api.deepseek.com",
+    "path": "/v1/models",
+    "status": 200,
+    "ms_total": 120,
+    "req": {
+        "model": "deepseek-flash",
+        "bytes": 94,
+        "json": True,
+        "messages": 1,
+        "sampling": {"max_tokens": 16},
+    },
     "usage": {"prompt_tokens": 31, "completion_tokens": 16},
 }
 
-DENIED = {"ts": "2026-12-06T14:55:11.000+00:00", "decision": "deny",
-          "reason": "host not allowlisted", "host": "api.github.com"}
+DENIED = {
+    "ts": "2026-12-06T14:55:11.000+00:00",
+    "decision": "deny",
+    "reason": "host not allowlisted",
+    "host": "api.github.com",
+}
 
 
 def test_read_calls_skips_malformed_lines(tmp_path):
@@ -93,7 +119,8 @@ def test_rows_never_include_a_body_or_a_credential():
 
 def test_html_renders_without_script_tags():
     html = traffic.render_html(
-        traffic.rows_for_table([CALL_WITH_SYSTEM]), traffic.summarise([CALL_WITH_SYSTEM]))
+        traffic.rows_for_table([CALL_WITH_SYSTEM]), traffic.summarise([CALL_WITH_SYSTEM])
+    )
     assert "<table" in html
     assert "<script" not in html.lower()
     assert "api.deepseek.com" in html
