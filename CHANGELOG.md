@@ -7,6 +7,34 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.0.2] — 2026-12-06
+
+One defect, nothing else riding along. See `RELEASE_NOTES_2.0.2.md` for the full account.
+
+### Fixed
+
+- **An `https://` upstream is dialled over TLS.** The inference proxy built every upstream connection with
+  `http.client.HTTPConnection` on port 80 whatever the configured upstream said, so a provider configured as
+  `https://` was contacted in plaintext — `Authorization` header and the entire prompt included. The scheme now
+  selects the connection class and the default port, `https://` uses `ssl.create_default_context()`, and any
+  other scheme raises instead of downgrading. `_upstream_reachable()` carried the same defect and is fixed with
+  it: it probed port 80 for an `https` upstream. An optional `ssl_context` may be supplied on the server
+  config. Measured on 2.0.1 (`97221b86…`); six tests in `tests/test_proxy_tls.py`, one of them an end-to-end
+  handshake asserting the upstream socket was an `SSLSocket`.
+
+### Not fixed in this release, and named so a clean changelog is not read as a clean package
+
+- **F03** — a Cedar evaluation error does not by itself force a deny: `policy.py` takes `result.allowed` and
+  only appends `result.errors` to the reason. The exposure is **latent and unproven** — the audit's named
+  reproducer (`{"path": 123}`) was re-run and denies correctly, because the rules that error there are the
+  permit rules. Ten context shapes were tried without producing an allow alongside an error.
+- **F17** — private argument values are persisted in refusal reasons, contradicting `strand.py`.
+- **F29** — concurrent writers can lose a receipt; reported externally, not reproduced here.
+- **F30** — a chain cannot witness its own truncation: deleting the newest ledger row leaves `verify_chain`,
+  `verify_merkle` and `health.check_ledger` all passing. Reproduced on this build.
+
+---
+
 ## [Unreleased — 2.0.1]
 
 The first published artifact. 2.0.0 was cut locally and never shipped: documentation was reconciled against

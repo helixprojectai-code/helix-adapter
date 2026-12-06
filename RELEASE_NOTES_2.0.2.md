@@ -32,6 +32,11 @@ This defect was reported as **F20** against `helix-adapter 2.0.1`
 (sha256 `97221b86be2393f65050e47976667baf11542a828617e4cacac8ef333b286c67`). The digest is named here so
 the before and after are checkable without trusting this file.
 
+That digest is the **wheel as published on PyPI**, re-verified against the PyPI JSON API on 2026-12-06.
+A local rebuild of 2.0.1 does not reproduce it — wheel builds are not byte-reproducible, and the tree's own
+`dist/` copy hashes differently while carrying the same source. Check the published artefact, not a rebuild,
+or the comparison will read as a mismatch that is only a build artefact.
+
 The proxy's default upstream remains `http://127.0.0.1:11435` — correct for a local gate. TLS is
 supported, not imposed.
 
@@ -39,10 +44,17 @@ supported, not imposed.
 
 Named so nobody reads a clean CHANGELOG as a clean package.
 
-- **F03 — a Cedar evaluation error becomes an allow.** Reproduced: `{"path": 123}` makes the traversal
-  forbid rule error; the error is recorded in `result.errors`, appended to the reason string, and the
-  decision still takes `result.allowed`, which is `True` because a permit rule matched. Behaviour for any
-  erroring policy changes when this is fixed, so it does not belong in a bugfix bump.
+- **F03 — a Cedar evaluation error becomes an allow.** Source-verified in the wheel: `policy.py` sets
+  `authorized = result.allowed` and merely appends `result.errors` to the reason string, so the shape of the
+  defect is real — an erroring rule cannot by itself force a deny. **The audit's named reproducer did not
+  reproduce when re-run against the current wheel (2026-12-06):** `{"path": 123}` on a write returns
+  `authorized=False` with two type errors, because the rules that error there are the *permit* rules
+  themselves, so no permit matches and the default is deny. Ten context shapes were tried
+  (wrong-typed `path`, `command`, `bytes`, `timeout`, plus objects where strings belong) and none produced an
+  allow with a non-empty error list. The exposure is therefore **latent and unproven**: it needs a forbid that
+  errors while a permit still matches on the same request, and no such request has been found yet. Stated this
+  way deliberately — a defect claim that only survives as an inference should not be published as a
+  reproduction, and the difference matters to anyone deciding whether to upgrade.
 - **F17 — private argument values are persisted in refusal reasons.** `_describe_call` writes `path=` and
   `command=` into the reason text, while `strand.py` states that argument values never enter the ledger.
 - **F29 — concurrent writers can lose a receipt.** Reported externally, not yet reproduced here.
