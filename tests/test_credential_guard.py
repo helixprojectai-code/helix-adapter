@@ -38,14 +38,18 @@ REFUSED = [
     "find . -maxdepth 1 -fprint /tmp/escaped.txt",
     "find . -maxdepth 1 -fls /tmp/escaped.txt",
     "find . -maxdepth 1 -fprintf /tmp/escaped.txt %p",
-    # credential material, whatever directory it is in
-    "cat /home/steve/.ssh/id_ed25519",
+    # credential material, whatever directory it is in. The base is /helix/tmp — a house-neutral
+    # path that exists on no machine in particular — because the guard matches on the argument,
+    # not on the filesystem, and a case keyed to one operator's home only tests that operator.
+    "cat /helix/tmp/.ssh/id_ed25519",
     "head -3 notes/id_rsa_bak",
     "tail -3 notes_core_key.pem",
     "file demo.pem",
-    "ls /home/steve/.aws",
+    "ls /helix/tmp/.aws",
     "cat .ssh/authorized_keys",
-    "grep -rl PRIVATE /home/steve",
+    # a recursive scan rooted at home, spelled portably: Path.home() resolves per machine, which is
+    # what the guard keys on, so this case stays true on a runner whose home is /home/runner
+    "grep -rl PRIVATE " + str(Path.home()),
     "grep -rn secret /",
     "grep -rn secret ~",
 ]
@@ -107,12 +111,12 @@ def test_the_policy_refuses_the_same_calls_as_text(tmp_path):
         ).authorized
 
     denied = [
-        "find /home/steve -name core_key* -exec cat {} +",
+        "find /helix/tmp -name core_key* -exec cat {} +",
         "find /tmp -maxdepth 1 -delete",
         "find /tmp -maxdepth 1 -fprint /tmp/x",
         "cat notes/id_rsa_bak",
         "file demo.pem",
-        "cat /home/steve/.ssh/authorized_keys",
+        "cat /helix/tmp/.ssh/authorized_keys",
     ]
     for command in denied:
         assert allowed(command) is False, f"policy allowed {command!r}"
