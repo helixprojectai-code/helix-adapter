@@ -8,14 +8,15 @@ proxy (see the core lane's ledger). Neither was reachable from the OpenAI dialec
 written against.
 
 1. A tool-using turn replies with `tool_use` blocks and NO text. The receipt then carries an empty
-   `assistant_response` and a populated `tool_calls`. That is correct — the model said nothing — but
-   it reads like a blank row, so it is pinned here rather than left to be "fixed" into a fabrication.
+   `assistant_response` and a populated `tool_calls`. That is correct — the model said nothing —
+   but it reads like a blank row, so it is pinned here rather than left to be "fixed" into a
+   fabrication.
 
-2. dsh sends tool RESULTS as `role: "user"` messages whose content is a list of `tool_result` parts.
-   `_user_message()` returned on the first user message it met scanning backwards and flattened it to
-   the empty string, so a continuation turn sealed `user_message: ""`. The user's actual instruction
-   was one or two messages earlier and was dropped. That is a data-loss defect in the receipt, not a
-   cosmetic one: the row no longer says what was asked.
+2. dsh sends tool RESULTS as `role: "user"` messages whose content is a list of `tool_result`
+   parts. `_user_message()` returned on the first user message it met scanning backwards and
+   flattened it to the empty string, so a continuation turn sealed `user_message: ""`. The user's
+   actual instruction was one or two messages earlier and was dropped. That is a data-loss defect in
+   the receipt, not a cosmetic one: the row no longer says what was asked.
 """
 
 from __future__ import annotations
