@@ -15,7 +15,7 @@
 #   HELIX_PYPATH   module root on the target (default /home/steve/helix/pkg)
 #   HELIX_EXT      deployed extension path (default /home/steve/.local/bin/helix_action_mcp.py)
 #   HELIX_REPO_EXT deployed read_repo path (default /home/steve/read_repo_mcp.py)
-#   HELIX_UNITS    units to restart (default "goose-sidecar helix-inference-proxy")
+#   HELIX_UNITS    units to restart (default "goose-sidecar helix-inference-proxy helix-adapter-proxy")
 
 set -euo pipefail
 
@@ -28,7 +28,11 @@ TARGET=${HELIX_TARGET:-core}
 PYPATH=${HELIX_PYPATH:-/home/steve/helix/pkg}
 EXT=${HELIX_EXT:-/home/steve/.local/bin/helix_action_mcp.py}
 REPO_EXT=${HELIX_REPO_EXT:-/home/steve/read_repo_mcp.py}
-UNITS=${HELIX_UNITS:-goose-sidecar helix-inference-proxy}
+# helix-adapter-proxy is the dsh lane's proxy and reads the SAME deployed tree via PYTHONPATH, so it is
+# a consumer of this deployment rather than a second install. It was left out of this list once: a
+# "successful" deploy updated the goose proxy and the watchdog reported no drift, while the dsh lane
+# went on running the previous release. One tree, every consumer restarted.
+UNITS=${HELIX_UNITS:-goose-sidecar helix-inference-proxy helix-adapter-proxy}
 RESTART=1
 [ "${1:-}" = "--no-restart" ] && RESTART=0
 
@@ -81,6 +85,9 @@ if [ "$RESTART" -eq 1 ]; then
     ssh "$TARGET" "sudo systemctl restart $UNITS && sleep 3 && systemctl is-active $UNITS"
 fi
 
+echo "== consumers of this tree (all restarted above)"
+echo "   goose inference proxy  127.0.0.1:11436  PYTHONPATH=$PYPATH"
+echo "   dsh lane proxy         127.0.0.1:11439  PYTHONPATH=$PYPATH"
 echo "== deployed"
 echo "   package   $LOCAL_TREE"
 echo "   extension $LOCAL_EXT"
