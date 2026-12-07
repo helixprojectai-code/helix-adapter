@@ -7,7 +7,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [Unreleased]
+## [2.0.4] — 2026-12-07
+
+The wheel is functionally identical to 2.0.3. This release fixes the **source distribution**: it carried
+tests without the fixture file they need, and tests that import two application trees that are deliberately
+not shipped.
 
 ### Fixed
 
@@ -18,7 +22,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **A test that needs an application tree skips with a reason.** `foundry/` and `widget/` are clone-to-run
   applications, deliberately absent from the distribution, but twelve test modules imported them — so a
   from-sdist run reported 12 failures and 19 errors against a package that was sound. Each such module now
-  opens with `pytest.importorskip(..., reason=...)`. Measured from a fresh install of the rebuilt sdist:
+  opens with `pytest.importorskip(..., reason=...)`. Measured from a fresh install of this sdist:
   **394 passed, 29 skipped, 0 failed, 0 errors**, every skip naming the tree that is not there. The suite
   in a clone is unchanged at 529 passed.
 
