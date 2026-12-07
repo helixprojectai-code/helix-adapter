@@ -302,7 +302,7 @@ The research and component trees share a repository and a constitution with the 
 ---
 
 **→ [QUICKSTART.md](QUICKSTART.md)** for a FastAPI walkthrough · **[ARCHITECTURE.md](ARCHITECTURE.md)** ·
-**[CHANGELOG.md](CHANGELOG.md)** · **[RELEASE_NOTES_2.0.2.md](RELEASE_NOTES_2.0.2.md)** · **[RELEASE_NOTES_2.0.1.md](RELEASE_NOTES_2.0.1.md)**
+**[CHANGELOG.md](CHANGELOG.md)** · **[RELEASE_NOTES_2.0.3.md](RELEASE_NOTES_2.0.3.md)** · **[RELEASE_NOTES_2.0.2.md](RELEASE_NOTES_2.0.2.md)** · **[RELEASE_NOTES_2.0.1.md](RELEASE_NOTES_2.0.1.md)**
 
 > *"The model suggests. Cedar decides. The receipt proves."*
 

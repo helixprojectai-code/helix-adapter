@@ -1,0 +1,14 @@
+# The source distribution must carry the integration module its own tests import.
+#
+# `integrations/goose_mcp.py` is the read-only plane: the allowlist, the credential guard, the recursive-scan
+# rule. It is NOT part of the installable `helix_adapter` package — the wheel deliberately does not ship it,
+# because it is a deployment adapter for the goose MCP runner, not library surface.
+#
+# But `tests/test_goose_mcp.py` and `tests/test_credential_guard.py` import it, and the sdist already carries
+# both test modules. Without this line the sdist holds tests that cannot run: a fix to the guard would exist
+# in the repository and nowhere a builder could see it. That is the same class of error as a policy file that
+# never shipped, which this project has already been bitten by once.
+recursive-include integrations *.py
+
+include README.md ARCHITECTURE.md THEORY.md CHANGELOG.md
+include RELEASE_NOTES_*.md

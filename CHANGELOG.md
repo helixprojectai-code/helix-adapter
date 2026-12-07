@@ -7,6 +7,39 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.0.3] — 2026-12-07
+
+One capability, one defect, one behaviour change, three documents corrected. Full account:
+`RELEASE_NOTES_2.0.3.md`.
+
+### Changed (reader-visible)
+
+- **A recursive scan must start inside the sandbox (F31).** `_refuse_credential_scan()` refused a recursive
+  grep rooted at `$HOME`, `/`, `/home` or `~` and nothing else, so `grep -rl PRIVATE /etc` ran — and
+  `/etc/ssh` holds host private keys. The rule is now: recursive flag AND a root that does not resolve inside
+  `SANDBOX` → refuse. Recursive scans inside the sandbox and non-recursive absolute reads are unchanged.
+
+### Added
+
+- **The proxy seals the Anthropic dialect.** `/v1/messages` used to fall through to the relay-only branch and
+  seal **nothing**; `SEALED_PATHS`, the stream assembler and the non-streaming reader now cover both dialects,
+  with `tool_use` blocks recorded as calls.
+- **`DEFAULT_TEMPERATURE`**, named once and exported, replacing three bare `0.7` literals. Value unchanged.
+
+### Fixed
+
+- **A continuation turn keeps the instruction it follows.** `_user_message()` returned the first user-role
+  message scanning backwards, which on dsh is a tool result carrying no text, so the receipt recorded an empty
+  `user_message`. It now skips text-less user turns.
+- **README / ARCHITECTURE / THEORY** no longer assert what the index serves; the test count is 529 at 2.0.3,
+  dated.
+
+### Not fixed
+
+F03 (latent and unproven), F17, F29, F30 — and a proxy-run receipt records `temperature: None`.
+
+---
+
 ## [2.0.2] — 2026-12-06
 
 One defect, nothing else riding along. See `RELEASE_NOTES_2.0.2.md` for the full account.
