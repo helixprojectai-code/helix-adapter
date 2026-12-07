@@ -7,6 +7,42 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.0.5] — 2026-12-07
+
+The drift metric stops taxing abbreviations, and the console scripts answer `--help`. The metric change is
+reader-visible: the same text now scores differently. Full account: `RELEASE_NOTES_2.0.5.md`.
+
+### Changed (reader-visible)
+
+- **`char-v3` is the drift default.** The sentence splitter broke inside abbreviations and then dropped pieces
+  under ten characters while still counting their characters as unlabelled, so a fully labelled answer could
+  score `0.6545` for using `Dec.` and `0.4828` for a middle initial — over the house γ of 0.17, which the release
+  gate refuses at. On 18 realistic correctly-labelled responses, 15 were tiered red before and 1 after.
+- **`char` / `char-v2` are unchanged** and remain callable, so any receipt recording `drift_method: "char"` stays
+  reproducible. New receipts record `"char-v3"`.
+- `estimate_statements` uses the same splitter, so statement counting no longer breaks on `Dr.`.
+
+### Fixed
+
+- **`helix-chat --help` and `helix-setup --help`.** The first printed "No config found" and exited 1; the second
+  ran the wizard and died on `EOFError` without a terminal. Both answer the flag and return 0 now, before reading
+  any environment. `helix-chat --version` is new.
+
+### Added (tests only, no runtime change)
+
+- Five datum pairs pinned as *no divergence* in the units detector, with a control: it compares dimensions, not
+  reference frames (Laufenburg's 54 cm Rhine bridge, BKG's 32/36 cm Swiss–German offsets).
+- The receipt schema has no field for a unit, datum, CRS or epoch, so the compliance verdict is invariant to the
+  reference frame.
+
+### Not fixed
+
+F03, F17, F29, F30, and `temperature: None` on proxy receipts — as at 2.0.3. A wrong-typed policy context still
+evaluates as `false` rather than erroring, so a forbid written `attribute == true` is bypassed silently; the
+shipped `routing.cedar` guards on presence and is unaffected.
+
+---
+
 ## [2.0.4] — 2026-12-07
 
 The wheel is functionally identical to 2.0.3. This release fixes the **source distribution**: it carried
