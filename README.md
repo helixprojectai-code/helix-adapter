@@ -9,12 +9,12 @@ generating model was not recorded per file. Last edited 2026-12-03.*
 receipts (tamper-evident within a chain, not against a rewrite of the chain), and Cedar policy gating around any
 OpenAI-compatible backend.
 
-> **Version note.** This page describes **2.0.1**, which lands **2026-12-04 UTC**. For what `pip install
-> helix-adapter` actually gives you, run `pip index versions helix-adapter` — the first line is what you have. Before
-> the fourth that is 1.7.5; for 2.0.1 behaviour ahead of the release, use a clone: `pip install -e .`
+> **Version note.** This page describes the 2.0 line. For what `pip install helix-adapter` actually gives
+> you, run `pip index versions helix-adapter` — the first line is what you have. For the newest behaviour
+> ahead of an install, use a clone: `pip install -e .`
 
 ```bash
-pip install helix-adapter            # 1.7.5 until 2026-12-04 UTC, 2.0.1 after
+pip install helix-adapter            # whatever `pip index versions` lists first is what this gives you
 helix-chat --demo                    # no key, no network, no model
 ```
 
