@@ -18,6 +18,15 @@ wrong" debugging, so it gets a test that fails the moment it comes back.
 import importlib
 from pathlib import Path
 
+import pytest
+
+# foundry/ is an application tree: clone-to-run, not part of the distribution. The default this
+# file pins lives in foundry/foundry_db.py, so a checkout without the tree has nothing to test.
+pytest.importorskip(
+    "foundry.foundry_db",
+    reason="foundry/ is clone-to-run application code, not part of the distribution",
+)
+
 
 def _default_path(monkeypatch, value):
     """Reload the module with FOUNDRY_KEYS_DB set to `value` (or removed) and return DB_PATH."""

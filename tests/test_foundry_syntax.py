@@ -17,7 +17,17 @@ import ast
 import json
 from pathlib import Path
 
+import pytest
+
 FOUNDRY_PY = Path(__file__).parent.parent / "foundry" / "foundry.py"
+
+# These checks need no extras, but they are checks ON an application tree: foundry/ runs from a
+# clone and is not part of the distribution, so a from-sdist checkout has no file to parse. Skip
+# with that reason rather than failing on a path that is not supposed to be there.
+pytestmark = pytest.mark.skipif(
+    not FOUNDRY_PY.exists(),
+    reason="foundry/ is clone-to-run application code and is not in this checkout",
+)
 
 
 def test_foundry_py_parses():

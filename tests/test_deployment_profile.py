@@ -14,6 +14,13 @@ from pathlib import Path
 
 import pytest
 
+# widget/ is an application tree: clone-to-run, not part of the distribution. Guard on the PACKAGE
+# NAME only — importing widget.api at collection time would execute the application.
+pytest.importorskip(
+    "widget",
+    reason="widget/ is clone-to-run application code, not part of the distribution",
+)
+
 
 @pytest.fixture()
 def profile_dir(tmp_path):

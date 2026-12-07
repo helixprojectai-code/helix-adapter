@@ -15,7 +15,16 @@ conflict rule scored 38/40. On the real R_pair arms the detector below flags 40 
 
 import pytest
 
-from foundry.conflict import NUMERIC, PROSE, detect_conflict, diff_pair
+# foundry/ is an application tree: it runs from a clone and is NOT part of the distribution. Skip
+# with that reason when it is absent (a from-sdist checkout) instead of dying at collection.
+_conflict = pytest.importorskip(
+    "foundry.conflict",
+    reason="foundry/ is clone-to-run application code, not part of the distribution",
+)
+NUMERIC = _conflict.NUMERIC
+PROSE = _conflict.PROSE
+detect_conflict = _conflict.detect_conflict
+diff_pair = _conflict.diff_pair
 
 # ---------------------------------------------------------------------------
 # Detector — numeric vs prose

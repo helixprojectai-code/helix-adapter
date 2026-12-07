@@ -15,6 +15,14 @@ import importlib
 import pytest
 from fastapi.testclient import TestClient
 
+# widget/ is an application tree: clone-to-run, not part of the distribution. Guard on the PACKAGE
+# NAME only — importing widget.api here would execute the application at collection time, and
+# test_missing_key_stops_the_import exists precisely because that import must fail without a key.
+pytest.importorskip(
+    "widget",
+    reason="widget/ is clone-to-run application code, not part of the distribution",
+)
+
 
 @pytest.fixture()
 def widget(monkeypatch, tmp_path):

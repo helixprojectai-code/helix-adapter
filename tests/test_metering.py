@@ -10,7 +10,11 @@ from datetime import datetime, timezone
 
 import pytest
 
-from foundry import metering
+# foundry/ is an application tree: clone-to-run, not part of the distribution.
+metering = pytest.importorskip(
+    "foundry.metering",
+    reason="foundry/ is clone-to-run application code, not part of the distribution",
+)
 
 
 @pytest.fixture

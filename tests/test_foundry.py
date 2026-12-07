@@ -13,6 +13,11 @@ import pytest
 
 pytest.importorskip("fastapi")
 pytest.importorskip("openai")
+# foundry/ itself is clone-to-run application code and is not part of the distribution.
+pytest.importorskip(
+    "foundry.foundry",
+    reason="foundry/ is clone-to-run application code, not part of the distribution",
+)
 
 APP_MODULE = "foundry.foundry"
 

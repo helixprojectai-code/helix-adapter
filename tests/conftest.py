@@ -26,6 +26,23 @@ import types
 
 import pytest
 
+# --- application-tree guard ------------------------------------------------------
+# `foundry/` and `widget/` are APPLICATIONS in this repository (see the README's map of it): they
+# run from a clone and are deliberately not part of the distribution. Tests DO travel in the source
+# distribution, so a from-sdist checkout meets test modules that need those trees and cannot have
+# them.
+#
+# The rule is one line at the top of each such module, before the first reference to the tree:
+#
+#     pytest.importorskip("foundry.units", reason="foundry/ is clone-to-run application code, ...")
+#
+# A skip that says why is a statement about the checkout — `pytest -q` then reads "skipped: foundry/
+# is clone-to-run application code", which is true. An earlier version of this file tried to infer
+# those modules from a regex over `from foundry` lines and set collect_ignore; it missed every
+# deferred import (fixtures that `import widget.api` at setup, helpers that `import
+# foundry.foundry_db` inside a function) and bought 12 failures and 19 errors in a from-sdist run.
+# Test modules now guard themselves; there is nothing to infer.
+
 # --- usage meter ----------------------------------------------------------------
 # The meter is SQLite and its default path is inside foundry/. Without this, any test that drives a
 # request path writes real usage rows into the deployed meter file — test activity showing up in a
