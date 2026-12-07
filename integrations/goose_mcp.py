@@ -186,6 +186,12 @@ def _looks_like_credential(token: str) -> bool:
     return base.endswith(CREDENTIAL_SUFFIXES)
 
 
+def _within_sandbox(path: str, sandbox: str) -> bool:
+    """Does `path` resolve to the sandbox itself or something beneath it?"""
+    resolved = os.path.realpath(path)
+    return resolved == sandbox or resolved.startswith(sandbox + os.sep)
+
+
 def _refuse_credential_scan(argv: list[str]) -> None:
     """Refuse a recursive scan rooted at home or /, which would read every key beneath it."""
     if argv[0] != "grep":
@@ -196,11 +202,21 @@ def _refuse_credential_scan(argv: list[str]) -> None:
     )
     if not recursive:
         return
+    sandbox = os.path.realpath(SANDBOX)
     for token in argv[1:]:
-        if token in CREDENTIAL_ROOTS:
+        if token.startswith("-"):
+            continue
+        expanded = os.path.expanduser(token)
+        # Two ways to be rooted too high: the hand-listed set (home, /, /home, ~), and — F31 — any
+        # absolute path that resolves outside the sandbox. The set alone left `/etc` open, and
+        # /etc/ssh holds host private keys; a list of dangerous roots is always one entry short,
+        # whereas "recursion must start inside the box it may read" is the invariant that holds.
+        if token in CREDENTIAL_ROOTS or (
+            os.path.isabs(expanded) and not _within_sandbox(expanded, sandbox)
+        ):
             _fail(
-                f"refusing a recursive scan rooted at {token}: name a directory, so the credential "
-                f"guard can see what the scan will read"
+                f"refusing a recursive scan rooted at {token}: a recursive read must start inside the "
+                f"sandbox ({sandbox}), because the guard can only vouch for what it can see"
             )
 
 
