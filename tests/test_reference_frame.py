@@ -101,56 +101,53 @@ def test_the_compliance_verdict_is_invariant_to_the_datum():
     assert swiss["constitutional_issues"] == german["constitutional_issues"] == []
 
 
-def test_a_fully_labelled_answer_scores_above_zero_because_the_splitter_breaks_on_an_abbreviation():
-    """The defect, stated as arithmetic: labelled prefix / whole string, after the mis-split.
+def test_a_fully_labelled_answer_scores_zero_under_the_current_metric():
+    """The tax is gone in `char-v3`; the historical arithmetic is pinned beside it so both stay legible.
 
-    One claim, one marker, nothing unlabelled anywhere — and the score is not 0.000, because the
-    characters after "ü." are billed as unlabelled while the sentence that once contained them was cut in
-    two and the smaller half dropped.
+    Under `char` (v2 — still what every receipt sealed before 2026-12-07 records) this response scores
+    0.054: a fully labelled answer, taxed by the characters after the abbreviation. Under the default v3 it
+    is exactly 0.000. Neither number is a claim about datums; both are character bookkeeping.
     """
     text = _response(SWISS)
-    labelled_prefix = "[FACT] The elevation is 271.50 m ü."  # what the splitter keeps
-    assert text.startswith(labelled_prefix)
-    assert len(labelled_prefix) < len(text), "fixture check: the split must leave a tail behind"
+    assert compute_drift(text, extract_claims(text)) == 0.0
 
-    drift = compute_drift(text, extract_claims(text))
-    assert drift > 0.0, (
-        "a fully labelled answer scored 0.000 — the abbreviation split has been fixed, which changes how "
-        "statements are counted. Decide that deliberately and update this test."
-    )
-    assert drift == pytest.approx(1.0 - len(labelled_prefix) / len(text), abs=1e-9)
+    legacy = compute_drift(text, extract_claims(text), method="char")
+    labelled_prefix = "[FACT] The elevation is 271.50 m ü."  # what the v2 splitter kept
+    assert legacy == pytest.approx(1.0 - len(labelled_prefix) / len(text), abs=1e-9)
 
 
-def test_the_drift_penalty_is_the_length_of_the_datum_abbreviation_and_not_its_meaning():
-    """Same claim, same zero, two spellings: the score differs by exactly the characters appended.
+def test_the_legacy_metric_moved_with_the_datum_spelling_and_the_current_one_does_not():
+    """The old score tracked how the datum was spelled; the current score tracks nothing about it.
 
-    Swiss "ü. M" leaves two characters after the split; German "ü. NHN" leaves four. The difference in
-    score is the difference in those tails, which is why this is arithmetic and not comprehension.
+    v2: "ü. M" and "ü. NHN" differ for the same claim, because the abbreviation's tail length entered the
+    denominator. v3: both exactly 0.000, since an abbreviation no longer ends a sentence.
     """
     swiss = _response(SWISS)
     german = _response(GERMAN)
-    d_swiss = compute_drift(swiss, extract_claims(swiss))
-    d_german = compute_drift(german, extract_claims(german))
 
-    assert len(german) > len(swiss)
-    assert d_german > d_swiss
-    labelled = len("[FACT] The elevation is 271.50 m ü.")
-    assert d_german - d_swiss == pytest.approx(
-        labelled * (1 / len(swiss) - 1 / len(german)), abs=1e-9
-    )
+    assert compute_drift(swiss, extract_claims(swiss)) == 0.0
+    assert compute_drift(german, extract_claims(german)) == 0.0
+
+    d_swiss = compute_drift(swiss, extract_claims(swiss), method="char")
+    d_german = compute_drift(german, extract_claims(german), method="char")
+    assert d_german > d_swiss > 0.0, "the legacy metric taxed the longer datum spelling more"
 
 
 @pytest.mark.parametrize("tail", ["", " ", "\n", "."])
-def test_a_trailing_character_also_moves_the_score(tail):
-    """The same bookkeeping, one layer out: anything outside the surviving sentence is billed as drift."""
+def test_trailing_characters_no_longer_move_the_score(tail):
+    """v3 attributes every character to a piece, so debris after a sentence is labelled along with it.
+
+    Under v2 the same debris was billed as unlabelled text: the score rose for a trailing space, a newline
+    or a second full stop on an otherwise perfect answer. Both behaviours are pinned.
+    """
     base = _response(SWISS)
     padded = _response(SWISS, tail)
-    if not tail:
-        assert compute_drift(base, extract_claims(base)) == compute_drift(
-            padded, extract_claims(padded)
+    assert compute_drift(base, extract_claims(base)) == 0.0
+    assert compute_drift(padded, extract_claims(padded)) == 0.0
+    if tail:
+        assert compute_drift(padded, extract_claims(padded), method="char") > compute_drift(
+            base, extract_claims(base), method="char"
         )
-        return
-    assert compute_drift(padded, extract_claims(padded)) > compute_drift(base, extract_claims(base))
 
 
 def test_an_equal_length_datum_swap_is_invisible_to_the_score():

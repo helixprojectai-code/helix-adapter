@@ -34,7 +34,7 @@ import warnings
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
-from .drift import compute_drift
+from .drift import DEFAULT_DRIFT_METHOD, compute_drift
 from .journal import INFERENCE_RECEIPT, SessionJournal, leaf_hash
 from .markers import extract_claims, validate_response
 from .merkle import MerkleTree
@@ -282,7 +282,7 @@ class HelixSession:
         """
         # Duck Gate
         claims = extract_claims(assistant_response)
-        drift = compute_drift(assistant_response, claims)
+        drift = compute_drift(assistant_response, claims, method=DEFAULT_DRIFT_METHOD)
         tier = self.threshold.tier(drift)
         compliance = validate_response(assistant_response, source_prompt=user_message)
 
@@ -319,7 +319,7 @@ class HelixSession:
             "claims": claims,
             "drift_score": round(drift, 4),
             "drift_tier": tier,
-            "drift_method": "char",
+            "drift_method": DEFAULT_DRIFT_METHOD,
             "cedar_action": None,
             "cedar_authorized": None,
             "cedar_policy_hash": cedar_policy_hash,
