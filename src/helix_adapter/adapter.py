@@ -36,7 +36,7 @@ import warnings
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
-from .drift import compute_drift
+from .drift import DEFAULT_DRIFT_METHOD, compute_drift
 from .journal import SessionJournal
 from .markers import extract_claims
 from .prompt import CONSTITUTIONAL_PROMPT
@@ -138,7 +138,7 @@ class HelixAdapter:
         self,
         model_fn: Callable[[list[dict]], str],
         model_name: str = "unknown",
-        drift_method: str = "char",
+        drift_method: str = DEFAULT_DRIFT_METHOD,
         cedar_policy: Optional["CedarPolicy"] = None,
         store: Optional[ReceiptStore] = None,
         session: Any = None,

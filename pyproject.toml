@@ -116,6 +116,13 @@ select = ["E", "F", "I", "W"]
 [tool.ruff.lint.per-file-ignores]
 "src/helix_adapter/prompt.py" = ["E501"]
 "tests/test_v12_pipeline.py" = ["E501"]
+# Pin tests whose PROSE is the artefact: they carry the citation, the mechanism and the "do not delete
+# this to get green" instruction inline, next to the assertion it governs. Wrapping those lines to a
+# character budget would file the reasoning somewhere other than where it is read. The code in both
+# files is short and ordinary; the long lines are documentation.
+"tests/test_reference_frame.py" = ["E501"]
+"tests/test_units.py" = ["E501"]
+"tests/test_drift_v3.py" = ["E501"]
 "foundry/foundry.py" = ["E501"]
 "foundry/foundry_keygen.py" = ["E501"]
 

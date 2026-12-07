@@ -11,6 +11,7 @@ import time
 import unicodedata
 import uuid
 
+from .drift import DEFAULT_DRIFT_METHOD
 from .markers import validate_response
 
 
@@ -175,7 +176,7 @@ def make_receipt(
     model: str = "unknown",
     constitutional_prompt: str | None = None,
     drift_score: float = 0.0,
-    drift_method: str = "char",
+    drift_method: str = DEFAULT_DRIFT_METHOD,
     temperature: float | None = None,
     cedar_status: dict | None = None,
     compliance_text: str | None = None,
