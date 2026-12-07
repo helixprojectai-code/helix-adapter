@@ -87,21 +87,30 @@ LOW_DISK_BYTES = 50 * 1024 * 1024
 
 
 def _user_message(payload: dict) -> str:
-    """The last user turn of a chat request, flattened to text."""
+    """The most recent user turn that actually carries text, flattened.
+
+    Scanning backwards for the first user-role message is not the same as finding the instruction.
+    dsh sends tool RESULTS as user-role messages whose content is a list of ``tool_result`` parts and
+    no text at all, so on a continuation turn the first match flattened to the empty string and the
+    receipt recorded ``user_message: ""`` — the row no longer said what was asked. Found in live
+    traffic on 2026-12-07, after the proxy was placed in a dsh lane; see tests/test_proxy_dsh_shapes.py.
+    """
     for message in reversed(payload.get("messages") or []):
         if message.get("role") != "user":
             continue
         content = message.get("content")
         if isinstance(content, str):
-            return content
-        if isinstance(content, list):
-            parts = [
+            text = content
+        elif isinstance(content, list):
+            text = "".join(
                 part.get("text", "")
                 for part in content
                 if isinstance(part, dict) and part.get("type") in (None, "text")
-            ]
-            return "".join(parts)
-        return "" if content is None else str(content)
+            )
+        else:
+            text = "" if content is None else str(content)
+        if text.strip():
+            return text
     return ""
 
 
