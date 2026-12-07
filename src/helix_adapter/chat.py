@@ -24,6 +24,30 @@ from helix_adapter.drift import describe_coverage
 HELIX_DIR = Path.home() / ".helix"
 CONFIG_PATH = HELIX_DIR / "config.json"
 
+USAGE = """helix-chat — constitutional chat from the terminal
+
+  helix-chat --demo              the adapter over a canned fixture: no key, no network
+  helix-chat                     interactive, against ~/.helix/config.json
+  helix-chat "one-shot question"  one turn, then the labels and the drift score
+  helix-chat --help              this text
+  helix-chat --version           the installed version of helix-adapter
+
+A missing config is not an error in this program's ARGUMENTS. Asking for --help must answer,
+not report that no backend is configured — which is what it used to do, and it exited 1."""
+
+
+def _version() -> str:
+    """The installed distribution's version, or an honest placeholder in a bare checkout."""
+    try:
+        from importlib.metadata import PackageNotFoundError, version
+
+        try:
+            return version("helix-adapter")
+        except PackageNotFoundError:  # pragma: no cover - run from a source tree with no install
+            return "unknown (helix-adapter is not installed as a distribution)"
+    except Exception:  # pragma: no cover - importlib.metadata always exists on 3.12+
+        return "unknown"
+
 
 def load_config() -> dict:
     if not CONFIG_PATH.exists():
@@ -50,7 +74,18 @@ def _client(endpoint: str, api_key: str):
 
 
 def main():
-    if "--demo" in sys.argv[1:]:
+    args = sys.argv[1:]
+
+    # Flags first, before anything reads the environment: --help and --version answer a question
+    # about the program, and neither should depend on a config file or a key existing.
+    if any(a in ("-h", "--help") for a in args):
+        print(USAGE)
+        return 0
+    if any(a in ("-V", "--version") for a in args):
+        print(f"helix-adapter {_version()}")
+        return 0
+
+    if "--demo" in args:
         from .demo import run_demo
 
         return run_demo()
