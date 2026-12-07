@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 from helix_adapter import HelixAdapter
+from helix_adapter.adapter import DEFAULT_TEMPERATURE
 from helix_adapter.drift import describe_coverage
 
 HELIX_DIR = Path.home() / ".helix"
@@ -70,7 +71,7 @@ def main():
         resp = client.chat.completions.create(
             model=model,
             messages=messages,
-            temperature=0.7,
+            temperature=DEFAULT_TEMPERATURE,
             max_tokens=4096,
         )
         return resp.choices[0].message.content

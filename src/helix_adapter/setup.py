@@ -92,7 +92,7 @@ def call_model(messages):
     resp = client.chat.completions.create(
         model=config["model"],
         messages=messages,
-        temperature=0.7,
+        temperature=DEFAULT_TEMPERATURE,
         max_tokens=4096,
     )
     return resp.choices[0].message.content

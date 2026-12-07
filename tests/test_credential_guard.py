@@ -50,6 +50,11 @@ REFUSED = [
     # a recursive scan rooted at home, spelled portably: Path.home() resolves per machine, which is
     # what the guard keys on, so this case stays true on a runner whose home is /home/runner
     "grep -rl PRIVATE " + str(Path.home()),
+    # F31: a recursive scan rooted at ANY absolute path outside the sandbox. The guard used to
+    # refuse only home and /, so /etc walked unchallenged — and /etc/ssh holds host private keys.
+    "grep -rl PRIVATE /etc",
+    "grep -rl PRIVATE /var",
+    "grep -rl PRIVATE /helix/tmp",
     "grep -rn secret /",
     "grep -rn secret ~",
 ]
@@ -130,3 +135,21 @@ def test_the_policy_refuses_the_same_calls_as_text(tmp_path):
     ]
     for command in permitted:
         assert allowed(command) is True, f"policy refused the ordinary read {command!r}"
+
+
+def test_a_recursive_scan_inside_the_sandbox_is_still_allowed(tmp_path, monkeypatch):
+    """F31 must not close the plane: recursion is the amplifier, not the target."""
+    monkeypatch.setattr(goose_mcp, "SANDBOX", tmp_path)
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "more.md").write_text("hello again\n")
+
+    assert "hello" in goose_mcp.run_command(f"grep -rn hello {tmp_path}/sub")
+
+
+def test_a_non_recursive_absolute_read_is_still_allowed(tmp_path, monkeypatch):
+    """The control: one file named on the command line is a read, not a scan."""
+    monkeypatch.setattr(goose_mcp, "SANDBOX", tmp_path)
+
+    # -m1 so the output is the matching LINE; with -l grep prints only the filename, which made the
+    # first version of this control assert against the wrong string and fail for the wrong reason.
+    assert "root:" in goose_mcp.run_command("grep -m1 root /etc/passwd")

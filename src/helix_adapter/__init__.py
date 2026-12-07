@@ -10,7 +10,7 @@ receipts, and drift detection. Model-agnostic — swap Deepseek for
 GPT-4o, Claude, or a local Llama without changing a line.
 """
 
-from .adapter import HelixAdapter, ToolRefused
+from .adapter import DEFAULT_TEMPERATURE, HelixAdapter, ToolRefused
 from .drift import compute_drift
 from .journal import SessionJournal, leaf_hash, verify_merkle
 from .markers import detect_nonstandard_markers, extract_claims, validate_response
@@ -33,6 +33,7 @@ __all__ = [
     "InMemoryReceiptStore",
     "SQLiteReceiptStore",
     "CONSTITUTIONAL_PROMPT",
+    "DEFAULT_TEMPERATURE",
     "LANE_SYSTEM_PROMPT",
     "MARKERS",
     "extract_claims",

@@ -57,6 +57,9 @@ from .store import SQLiteReceiptStore
 #: A body that can grow until the machine notices is not a body, it is the attack. Both directions
 #: get a ceiling, and going over is a refusal rather than a bigger buffer.
 MAX_REQUEST_BYTES = int(os.environ.get("HELIX_MAX_REQUEST_BYTES", 8 * 1024 * 1024))
+#: Request paths whose exchanges are assembled and sealed. A path missing from here is
+#: relayed unsealed — the client sees a normal reply and the ledger has no row.
+SEALED_PATHS = ("/v1/chat/completions", "/v1/messages")
 MAX_RESPONSE_BYTES = int(os.environ.get("HELIX_MAX_RESPONSE_BYTES", 32 * 1024 * 1024))
 
 #: Hop-by-hop headers must not be forwarded; the rest of the client's headers travel as-is so
@@ -84,21 +87,31 @@ LOW_DISK_BYTES = 50 * 1024 * 1024
 
 
 def _user_message(payload: dict) -> str:
-    """The last user turn of a chat request, flattened to text."""
+    """The most recent user turn that actually carries text, flattened.
+
+    Scanning backwards for the first user-role message is not the same as finding the instruction.
+    dsh sends tool RESULTS as user-role messages whose content is a list of ``tool_result`` parts
+    and no text at all, so on a continuation turn the first match flattened to the empty string and
+    the receipt recorded ``user_message: ""`` — the row no longer said what was asked. Found in live
+    traffic on 2026-12-07, after the proxy was placed in a dsh lane; see
+    tests/test_proxy_dsh_shapes.py.
+    """
     for message in reversed(payload.get("messages") or []):
         if message.get("role") != "user":
             continue
         content = message.get("content")
         if isinstance(content, str):
-            return content
-        if isinstance(content, list):
-            parts = [
+            text = content
+        elif isinstance(content, list):
+            text = "".join(
                 part.get("text", "")
                 for part in content
                 if isinstance(part, dict) and part.get("type") in (None, "text")
-            ]
-            return "".join(parts)
-        return "" if content is None else str(content)
+            )
+        else:
+            text = "" if content is None else str(content)
+        if text.strip():
+            return text
     return ""
 
 
@@ -123,6 +136,37 @@ class _Assembler:
             error = chunk["error"]
             self.error = error.get("message") if isinstance(error, dict) else str(error)
             return
+        etype = chunk.get("type")
+        if etype == "content_block_delta":
+            delta = chunk.get("delta") or {}
+            if delta.get("type") == "text_delta" and isinstance(delta.get("text"), str):
+                self.content.append(delta["text"])
+            elif delta.get("type") == "input_json_delta":
+                index = chunk.get("index", len(self.calls))
+                slot = self.calls.setdefault(index, {"id": None, "name": None, "arguments": ""})
+                slot["arguments"] += delta.get("partial_json") or ""
+            return
+        if etype == "content_block_start":
+            block = chunk.get("content_block") or {}
+            if block.get("type") == "tool_use":
+                index = chunk.get("index", len(self.calls))
+                slot = self.calls.setdefault(index, {"id": None, "name": None, "arguments": ""})
+                slot["id"] = block.get("id")
+                slot["name"] = block.get("name")
+                if isinstance(block.get("input"), dict) and block["input"]:
+                    slot["arguments"] += json.dumps(block["input"])
+            elif block.get("type") == "text" and isinstance(block.get("text"), str):
+                self.content.append(block["text"])
+            return
+        if etype in {
+            "message_start",
+            "message_delta",
+            "message_stop",
+            "content_block_stop",
+            "ping",
+        }:
+            return  # plumbing: carries usage and stop reason, not text
+
         for choice in chunk.get("choices") or []:
             delta = choice.get("delta") or choice.get("message") or {}
             piece = delta.get("content")
@@ -159,8 +203,35 @@ class _Assembler:
         return out
 
 
+def _anthropic_message(body: dict) -> tuple[str, list[dict]]:
+    """Text and tool calls of a non-streaming Anthropic-shaped reply.
+
+    Content is a list of blocks: ``{"type": "text", "text": ...}`` and
+    ``{"type": "tool_use", "id": ..., "name": ..., "input": {...}}``. A tool_use block is a
+    proposal the agent may act on, so it is recorded rather than dropped.
+    """
+    parts: list[str] = []
+    calls: list[dict] = []
+    for block in body.get("content") or []:
+        if not isinstance(block, dict):
+            continue
+        if block.get("type") == "text" and isinstance(block.get("text"), str):
+            parts.append(block["text"])
+        elif block.get("type") == "tool_use" and block.get("name"):
+            calls.append(
+                {
+                    "id": block.get("id"),
+                    "name": block["name"],
+                    "arguments": block.get("input") if isinstance(block.get("input"), dict) else {},
+                }
+            )
+    return "".join(parts), calls
+
+
 def _assistant_message(body: dict) -> tuple[str, list[dict]]:
-    """Text and tool calls of a non-streaming completion response."""
+    """Text and tool calls of a non-streaming reply, in either wire dialect."""
+    if "choices" not in body and isinstance(body.get("content"), list):
+        return _anthropic_message(body)
     choices = body.get("choices") or []
     if not choices:
         return "", []
@@ -413,7 +484,10 @@ class _Proxy(BaseHTTPRequestHandler):
         except ValueError:
             payload = {}
 
-        if not str(self.path).startswith("/v1/chat/completions") or not payload:
+        # Both wire dialects take the sealed path. dsh posts /v1/messages and receives
+        # Anthropic-shaped replies; anything not named here falls to _relay_simple and is
+        # passed through WITHOUT a receipt, which is the quiet failure this list prevents.
+        if not str(self.path).startswith(SEALED_PATHS) or not payload:
             self._relay_simple("POST", raw)
             return
 
