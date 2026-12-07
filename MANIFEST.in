@@ -10,5 +10,11 @@
 # never shipped, which this project has already been bitten by once.
 recursive-include integrations *.py
 
+# The tests travel, so their fixtures and data must travel with them. The sdist already carried 52 of the 55
+# files under tests/ and was missing tests/conftest.py, which holds the `plane_sandbox` fixture — so ten tests
+# in test_goose_mcp.py errored on a from-sdist install with "fixture 'plane_sandbox' not found". A test suite
+# that ships without its fixtures is the same defect as a module that does not ship at all.
+recursive-include tests *.py *.json *.md *.cedar *.schema *.txt
+
 include README.md ARCHITECTURE.md THEORY.md CHANGELOG.md
 include RELEASE_NOTES_*.md

@@ -11,7 +11,13 @@ one that flags none.
 
 import pytest
 
-from foundry.units import compare, parse_quantities
+# foundry/ is an application tree: clone-to-run, not part of the distribution.
+_units = pytest.importorskip(
+    "foundry.units",
+    reason="foundry/ is clone-to-run application code, not part of the distribution",
+)
+compare = _units.compare
+parse_quantities = _units.parse_quantities
 
 # ---------------------------------------------------------------------------
 # Must flag: same magnitude, different period

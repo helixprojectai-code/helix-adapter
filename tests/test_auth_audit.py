@@ -32,6 +32,11 @@ import pytest
 
 pytest.importorskip("fastapi")
 pytest.importorskip("httpx")
+# foundry/ is clone-to-run application code and is not part of the distribution.
+pytest.importorskip(
+    "foundry.foundry_db",
+    reason="foundry/ is clone-to-run application code, not part of the distribution",
+)
 
 from fastapi import Depends, FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

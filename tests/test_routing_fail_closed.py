@@ -41,7 +41,12 @@ for name in ("qdrant_client", "qdrant_client.models", "sentence_transformers"):
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
 
-from foundry import foundry  # noqa: E402
+# foundry/ is an application tree: clone-to-run, not part of the distribution. Skip with that
+# reason when it is absent rather than dying at collection.
+foundry = pytest.importorskip(  # noqa: E402
+    "foundry.foundry",
+    reason="foundry/ is clone-to-run application code, not part of the distribution",
+)
 
 
 @pytest.mark.parametrize(

@@ -23,6 +23,8 @@ import sys
 import tomllib
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 PYPROJECT = ROOT / "pyproject.toml"
 SRC = ROOT / "src"
@@ -248,6 +250,10 @@ def test_directory_and_module_names_do_not_collide():
     )
 
 
+@pytest.mark.skipif(
+    not (ROOT / "foundry").is_dir(),
+    reason="foundry/ is clone-to-run application code and is not in this checkout",
+)
 def test_foundry_resolves_to_a_package():
     """`import foundry` must be the package, and its submodules must be reachable through it."""
     import importlib.util

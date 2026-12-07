@@ -33,13 +33,23 @@ import pytest
 @pytest.fixture(scope="module")
 def cedar():
     """The real foundry routing policy, or skip."""
-    try:
-        from pathlib import Path
+    from pathlib import Path
 
+    here = Path(__file__).resolve().parents[1] / "foundry"
+    # foundry/ is an application tree — clone-to-run, not part of the distribution. Say THAT, rather
+    # than handing CedarPolicy an absent file and reporting "Cedar not available: Policy file is
+    # empty", which reads like broken packaged policy data and sends the next reader hunting a
+    # packaging bug that does not exist.
+    for name in ("routing.cedar", "routing.schema"):
+        if not (here / name).is_file():
+            pytest.skip(
+                f"foundry/{name} is absent: foundry/ is clone-to-run application code, "
+                "not part of the distribution"
+            )
+    try:
         from helix_adapter.cedar.policy import CedarPolicy
     except Exception as e:  # pragma: no cover
         pytest.skip(f"helix_adapter.cedar unavailable: {e}")
-    here = Path(__file__).resolve().parents[1] / "foundry"
     try:
         p = CedarPolicy(policy_file=here / "routing.cedar", schema_file=here / "routing.schema")
     except Exception as e:  # pragma: no cover

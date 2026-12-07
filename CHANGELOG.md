@@ -7,6 +7,23 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- **The source distribution ships its tests' fixtures.** `tests/conftest.py` — which holds the
+  `plane_sandbox` fixture ten tests need — was in neither 2.0.3 artefact, while 52 of the 55 files under
+  `tests/` were, so a from-sdist install died with `fixture 'plane_sandbox' not found`. `MANIFEST.in` now
+  takes the whole `tests/` tree: fixtures and data travel with the tests that use them.
+- **A test that needs an application tree skips with a reason.** `foundry/` and `widget/` are clone-to-run
+  applications, deliberately absent from the distribution, but twelve test modules imported them — so a
+  from-sdist run reported 12 failures and 19 errors against a package that was sound. Each such module now
+  opens with `pytest.importorskip(..., reason=...)`. Measured from a fresh install of the rebuilt sdist:
+  **394 passed, 29 skipped, 0 failed, 0 errors**, every skip naming the tree that is not there. The suite
+  in a clone is unchanged at 529 passed.
+
+---
+
 ## [2.0.3] — 2026-12-07
 
 One capability, one defect, one behaviour change, three documents corrected. Full account:

@@ -26,9 +26,19 @@ from pathlib import Path
 
 import pytest
 
-from foundry.routing_context import ContextRejected, verify_context
 from helix_adapter.markers import detect_authority_claims, validate_response
 from helix_adapter.prompt import CONSTITUTIONAL_PROMPT
+
+# foundry/ is an application tree: it runs from a clone and is NOT part of the distribution, so a
+# from-sdist checkout does not have it. A test module that needs it must SKIP with a reason rather
+# than die at collection — a collection error takes the whole run with it, including tests that
+# would have passed. Same convention as test_metering_wired.py.
+_routing_context = pytest.importorskip(
+    "foundry.routing_context",
+    reason="foundry/ is clone-to-run application code, not part of the distribution",
+)
+ContextRejected = _routing_context.ContextRejected
+verify_context = _routing_context.verify_context
 
 ROOT = Path(__file__).resolve().parents[1]
 
