@@ -13,6 +13,7 @@ Walks through endpoint, API key, and model selection, writes
 """
 
 import json
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -20,6 +21,14 @@ HELIX_DIR = Path.home() / ".helix"
 CONFIG_PATH = HELIX_DIR / "config.json"
 RECEIPTS_PATH = HELIX_DIR / "receipts.jsonl"
 EXAMPLE_PATH = HELIX_DIR / "example.py"
+
+USAGE = """helix-setup — interactive configuration for helix-adapter
+
+  helix-setup            ask for endpoint, model and key; write ~/.helix/config.json
+  helix-setup --help     this text
+
+Writes ~/.helix/config.json (0600), a fresh ~/.helix/receipts.jsonl, and an example script.
+Nothing is written until every question has an answer, and no question is asked on --help."""
 
 
 def prompt(default: str = "", label: str = "") -> str:
@@ -33,6 +42,12 @@ def prompt(default: str = "", label: str = "") -> str:
 
 
 def main():
+    # A flag is answered before any question is asked: --help must not prompt, and must not leave a
+    # half-written ~/.helix behind. The wizard used to ignore it and die on EOF with a traceback.
+    if any(a in ("-h", "--help") for a in sys.argv[1:]):
+        print(USAGE)
+        return 0
+
     print()
     print("  ⚕ Helix Constitutional Adapter — Setup")
     print("  " + "─" * 42)
