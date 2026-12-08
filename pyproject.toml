@@ -123,6 +123,9 @@ select = ["E", "F", "I", "W"]
 "tests/test_reference_frame.py" = ["E501"]
 "tests/test_units.py" = ["E501"]
 "tests/test_drift_v3.py" = ["E501"]
+# the conformance pair: the docstrings carry the provenance and the class rationale, which is the point
+"tests/test_conformance_oasb2.py" = ["E501"]
+"conformance/oasb2/checks.py" = ["E501"]
 "foundry/foundry.py" = ["E501"]
 "foundry/foundry_keygen.py" = ["E501"]
 

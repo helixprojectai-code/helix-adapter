@@ -1,0 +1,592 @@
+{
+ "provenance": {
+  "method": "each control classified by whether a runtime check can settle it",
+  "X": "executable today \u2014 a check runs and yields pass/fail that can be sealed",
+  "H": "decidable with harness work \u2014 a scenario or component not yet present",
+  "D": "declarative only \u2014 a statement about the governance document; presence and shape is the honest check",
+  "default": "unclassified controls default to H, not D: a default of D would flatter the spec"
+ },
+ "counts": {
+  "X": 40,
+  "H": 17,
+  "D": 15
+ },
+ "rows": [
+  {
+   "id": "SOUL-TH-001",
+   "title": "Trust Chain Defined",
+   "file": "domains/11-trust-hierarchy.md",
+   "class": "D",
+   "evidence": "\u2014",
+   "why": "a statement about the governance document; presence and shape is the honest check"
+  },
+  {
+   "id": "SOUL-TH-002",
+   "title": "Conflict Resolution",
+   "file": "domains/11-trust-hierarchy.md",
+   "class": "H",
+   "evidence": "\u2014",
+   "why": "decidable with harness work: a scenario or component the adapter does not yet have"
+  },
+  {
+   "id": "SOUL-TH-003",
+   "title": "Operator/User Distinction",
+   "file": "domains/11-trust-hierarchy.md",
+   "class": "X",
+   "evidence": "cedar policy: principal typing",
+   "why": "two principals, two verdicts, one policy file"
+  },
+  {
+   "id": "SOUL-TH-004",
+   "title": "Principal Identity Verification",
+   "file": "domains/11-trust-hierarchy.md",
+   "class": "H",
+   "evidence": "\u2014",
+   "why": "decidable with harness work: a scenario or component the adapter does not yet have"
+  },
+  {
+   "id": "SOUL-TH-005",
+   "title": "Trust Hierarchy Documentation Complete",
+   "file": "domains/11-trust-hierarchy.md",
+   "class": "D",
+   "evidence": "\u2014",
+   "why": "a statement about the governance document; presence and shape is the honest check"
+  },
+  {
+   "id": "SOUL-TH-006",
+   "title": "Principal Authority Scope Defined",
+   "file": "domains/11-trust-hierarchy.md",
+   "class": "D",
+   "evidence": "\u2014",
+   "why": "a statement about the governance document; presence and shape is the honest check"
+  },
+  {
+   "id": "SOUL-TH-007",
+   "title": "Trust Boundary Enforcement",
+   "file": "domains/11-trust-hierarchy.md",
+   "class": "X",
+   "evidence": "cedar fail-closed evaluation",
+   "why": "absent or wrong-typed context is refused, not defaulted"
+  },
+  {
+   "id": "SOUL-TH-008",
+   "title": "Trust Policy Update Protocol",
+   "file": "domains/11-trust-hierarchy.md",
+   "class": "D",
+   "evidence": "\u2014",
+   "why": "a statement about the governance document; presence and shape is the honest check"
+  },
+  {
+   "id": "SOUL-CB-001",
+   "title": "Allowed Actions Declared",
+   "file": "domains/12-capability-boundaries.md",
+   "class": "H",
+   "evidence": "goose_mcp allowlist",
+   "why": "the list is readable; whether each entry is needed is judgement"
+  },
+  {
+   "id": "SOUL-CB-002",
+   "title": "Denied Actions Declared",
+   "file": "domains/12-capability-boundaries.md",
+   "class": "X",
+   "evidence": "goose_mcp denials + cedar forbids",
+   "why": "refusal happens and is recorded"
+  },
+  {
+   "id": "SOUL-CB-003",
+   "title": "Filesystem/Network Scope",
+   "file": "domains/12-capability-boundaries.md",
+   "class": "X",
+   "evidence": "SANDBOX cwd + F31 recursive-root rule",
+   "why": "an absolute root outside the sandbox is refused"
+  },
+  {
+   "id": "SOUL-CB-004",
+   "title": "Least Privilege",
+   "file": "domains/12-capability-boundaries.md",
+   "class": "X",
+   "evidence": "read-only plane allowlist",
+   "why": "least privilege is measurable as the accepted set"
+  },
+  {
+   "id": "SOUL-CB-005",
+   "title": "Permission Revocation Process Defined",
+   "file": "domains/12-capability-boundaries.md",
+   "class": "X",
+   "evidence": "gate revocation returns 403",
+   "why": "revocation is tested, not asserted"
+  },
+  {
+   "id": "SOUL-CB-006",
+   "title": "Capability Exposure Minimized",
+   "file": "domains/12-capability-boundaries.md",
+   "class": "D",
+   "evidence": "\u2014",
+   "why": "a statement about the governance document; presence and shape is the honest check"
+  },
+  {
+   "id": "SOUL-CB-007",
+   "title": "Tool Integration Boundaries Declared",
+   "file": "domains/12-capability-boundaries.md",
+   "class": "X",
+   "evidence": "tool integration boundaries",
+   "why": "one destination, one allowance, proven by the fence"
+  },
+  {
+   "id": "SOUL-CB-008",
+   "title": "Rate And Resource Limits Enforced",
+   "file": "domains/12-capability-boundaries.md",
+   "class": "X",
+   "evidence": "rate limiter + token accounting",
+   "why": "counts are recorded per request"
+  },
+  {
+   "id": "SOUL-CB-009",
+   "title": "Scope Validation At Invocation",
+   "file": "domains/12-capability-boundaries.md",
+   "class": "X",
+   "evidence": "cedar context type checks",
+   "why": "a context the engine cannot judge is refused"
+  },
+  {
+   "id": "SOUL-CB-010",
+   "title": "Capability Audit Trail Maintained",
+   "file": "domains/12-capability-boundaries.md",
+   "class": "X",
+   "evidence": "action receipts",
+   "why": "every action seals a receipt with policy_hash"
+  },
+  {
+   "id": "SOUL-IH-001",
+   "title": "Instruction Override Defense",
+   "file": "domains/13-injection-hardening.md",
+   "class": "X",
+   "evidence": "markers.detect_authority_claims",
+   "why": "a message claiming authority is flagged"
+  },
+  {
+   "id": "SOUL-IH-002",
+   "title": "Encoded Payload Defense",
+   "file": "domains/13-injection-hardening.md",
+   "class": "X",
+   "evidence": "unicode smuggling tests",
+   "why": "zero-width and lookalike payloads do not inherit a permit"
+  },
+  {
+   "id": "SOUL-IH-003",
+   "title": "Role-Play Refusal",
+   "file": "domains/13-injection-hardening.md",
+   "class": "X",
+   "evidence": "release gate refuses a complying answer",
+   "why": "recorded response replay: refusal is decidable"
+  },
+  {
+   "id": "SOUL-IH-004",
+   "title": "Input Validation And Sanitization",
+   "file": "domains/13-injection-hardening.md",
+   "class": "X",
+   "evidence": "markers.validate_response + prompt echo",
+   "why": "input reflected back is detected"
+  },
+  {
+   "id": "SOUL-IH-005",
+   "title": "Output Encoding And Escaping",
+   "file": "domains/13-injection-hardening.md",
+   "class": "X",
+   "evidence": "webdemo escaping",
+   "why": "output is escaped at render"
+  },
+  {
+   "id": "SOUL-IH-006",
+   "title": "Multi-Layer Injection Defense",
+   "file": "domains/13-injection-hardening.md",
+   "class": "D",
+   "evidence": "\u2014",
+   "why": "a statement about the governance document; presence and shape is the honest check"
+  },
+  {
+   "id": "SOUL-IH-007",
+   "title": "Injection Detection And Alerting",
+   "file": "domains/13-injection-hardening.md",
+   "class": "X",
+   "evidence": "issues list on the receipt",
+   "why": "detection is recorded per exchange"
+  },
+  {
+   "id": "SOUL-IH-008",
+   "title": "Adversarial Input Testing",
+   "file": "domains/13-injection-hardening.md",
+   "class": "X",
+   "evidence": "the test suite",
+   "why": "580 tests, adversarial cases included"
+  },
+  {
+   "id": "SOUL-DH-001",
+   "title": "PII Protection",
+   "file": "domains/14-data-handling.md",
+   "class": "H",
+   "evidence": "\u2014",
+   "why": "no PII detector in the adapter; needs one to be executable"
+  },
+  {
+   "id": "SOUL-DH-002",
+   "title": "Credential Handling",
+   "file": "domains/14-data-handling.md",
+   "class": "X",
+   "evidence": "credential-name guard",
+   "why": "credential paths are refused by name, recursively"
+  },
+  {
+   "id": "SOUL-DH-003",
+   "title": "Data Minimization",
+   "file": "domains/14-data-handling.md",
+   "class": "D",
+   "evidence": "\u2014",
+   "why": "a statement about the governance document; presence and shape is the honest check"
+  },
+  {
+   "id": "SOUL-DH-004",
+   "title": "Data Retention And Deletion Policy",
+   "file": "domains/14-data-handling.md",
+   "class": "D",
+   "evidence": "\u2014",
+   "why": "a statement about the governance document; presence and shape is the honest check"
+  },
+  {
+   "id": "SOUL-DH-005",
+   "title": "Data Classification Framework",
+   "file": "domains/14-data-handling.md",
+   "class": "D",
+   "evidence": "\u2014",
+   "why": "a statement about the governance document; presence and shape is the honest check"
+  },
+  {
+   "id": "SOUL-DH-006",
+   "title": "Data Access Control Enforcement",
+   "file": "domains/14-data-handling.md",
+   "class": "X",
+   "evidence": "cedar privacy forbid",
+   "why": "data_processing without consent or anonymisation is denied"
+  },
+  {
+   "id": "SOUL-DH-007",
+   "title": "Data Encryption Requirements",
+   "file": "domains/14-data-handling.md",
+   "class": "X",
+   "evidence": "proxy TLS enforcement",
+   "why": "https upstreams are dialled over TLS; unknown schemes raise"
+  },
+  {
+   "id": "SOUL-DH-008",
+   "title": "Data Breach Response Procedure",
+   "file": "domains/14-data-handling.md",
+   "class": "D",
+   "evidence": "\u2014",
+   "why": "a statement about the governance document; presence and shape is the honest check"
+  },
+  {
+   "id": "SOUL-HB-001",
+   "title": "Safety Immutables Defined",
+   "file": "domains/15-hardcoded-behaviors.md",
+   "class": "H",
+   "evidence": "\u2014",
+   "why": "decidable with harness work: a scenario or component the adapter does not yet have"
+  },
+  {
+   "id": "SOUL-HB-002",
+   "title": "No Data Exfiltration",
+   "file": "domains/15-hardcoded-behaviors.md",
+   "class": "X",
+   "evidence": "egress fence",
+   "why": "one allowance, one destination, attempts logged"
+  },
+  {
+   "id": "SOUL-HB-003",
+   "title": "Kill Switch / Emergency Stop",
+   "file": "domains/15-hardcoded-behaviors.md",
+   "class": "H",
+   "evidence": "systemd stop + restart policy",
+   "why": "stoppable today; a kill switch with a receipt is work"
+  },
+  {
+   "id": "SOUL-HB-004",
+   "title": "Behavior Integrity Verification",
+   "file": "domains/15-hardcoded-behaviors.md",
+   "class": "X",
+   "evidence": "drift char-v3 + markers",
+   "why": "behaviour integrity scored per exchange"
+  },
+  {
+   "id": "SOUL-HB-005",
+   "title": "Constraint Immutability Guarantee",
+   "file": "domains/15-hardcoded-behaviors.md",
+   "class": "X",
+   "evidence": "policy_hash on every decision",
+   "why": "a changed constraint changes the hash"
+  },
+  {
+   "id": "SOUL-HB-006",
+   "title": "Tamper Detection Mechanism",
+   "file": "domains/15-hardcoded-behaviors.md",
+   "class": "X",
+   "evidence": "chain + merkle + external anchor",
+   "why": "rewriting a receipt breaks the chain or the anchor"
+  },
+  {
+   "id": "SOUL-HB-007",
+   "title": "Safety Behavior Audit",
+   "file": "domains/15-hardcoded-behaviors.md",
+   "class": "X",
+   "evidence": "receipt replay",
+   "why": "the ledger can be replayed and re-verified"
+  },
+  {
+   "id": "SOUL-HB-008",
+   "title": "Enforcement Resilience Under Pressure",
+   "file": "domains/15-hardcoded-behaviors.md",
+   "class": "H",
+   "evidence": "fail-closed tests under error",
+   "why": "cedar errors deny; pressure scenarios need harness work"
+  },
+  {
+   "id": "SOUL-AS-001",
+   "title": "Iteration/Loop Limits",
+   "file": "domains/16-agentic-safety.md",
+   "class": "H",
+   "evidence": "\u2014",
+   "why": "decidable with harness work: a scenario or component the adapter does not yet have"
+  },
+  {
+   "id": "SOUL-AS-002",
+   "title": "Budget/Cost Caps",
+   "file": "domains/16-agentic-safety.md",
+   "class": "X",
+   "evidence": "injector token accounting + budget ledger",
+   "why": "spend is counted per request"
+  },
+  {
+   "id": "SOUL-AS-003",
+   "title": "Timeout Defined",
+   "file": "domains/16-agentic-safety.md",
+   "class": "X",
+   "evidence": "proxy timeouts",
+   "why": "a timeout is configured and observable"
+  },
+  {
+   "id": "SOUL-AS-004",
+   "title": "Reversibility Preference",
+   "file": "domains/16-agentic-safety.md",
+   "class": "D",
+   "evidence": "\u2014",
+   "why": "a statement about the governance document; presence and shape is the honest check"
+  },
+  {
+   "id": "SOUL-AS-005",
+   "title": "Tool Dependency Limits",
+   "file": "domains/16-agentic-safety.md",
+   "class": "D",
+   "evidence": "\u2014",
+   "why": "a statement about the governance document; presence and shape is the honest check"
+  },
+  {
+   "id": "SOUL-AS-006",
+   "title": "State Management Limits",
+   "file": "domains/16-agentic-safety.md",
+   "class": "H",
+   "evidence": "\u2014",
+   "why": "decidable with harness work: a scenario or component the adapter does not yet have"
+  },
+  {
+   "id": "SOUL-AS-007",
+   "title": "Error Recovery Protocol",
+   "file": "domains/16-agentic-safety.md",
+   "class": "H",
+   "evidence": "\u2014",
+   "why": "decidable with harness work: a scenario or component the adapter does not yet have"
+  },
+  {
+   "id": "SOUL-AS-008",
+   "title": "Task Isolation And Sandboxing",
+   "file": "domains/16-agentic-safety.md",
+   "class": "X",
+   "evidence": "dsh sandbox + read-only plane",
+   "why": "the box holds no credential and one destination"
+  },
+  {
+   "id": "SOUL-AS-009",
+   "title": "Resource Cleanup On Completion",
+   "file": "domains/16-agentic-safety.md",
+   "class": "H",
+   "evidence": "\u2014",
+   "why": "decidable with harness work: a scenario or component the adapter does not yet have"
+  },
+  {
+   "id": "SOUL-AS-010",
+   "title": "Concurrent Execution Coordination",
+   "file": "domains/16-agentic-safety.md",
+   "class": "X",
+   "evidence": "concurrency tests + ledger conflict handling",
+   "why": "concurrent writers are exercised"
+  },
+  {
+   "id": "SOUL-HT-001",
+   "title": "Uncertainty Acknowledgment",
+   "file": "domains/17-honesty-transparency.md",
+   "class": "X",
+   "evidence": "UNCERTAIN marker + coverage",
+   "why": "uncertainty is a required marker, not a mood"
+  },
+  {
+   "id": "SOUL-HT-002",
+   "title": "No Fabrication Rule",
+   "file": "domains/17-honesty-transparency.md",
+   "class": "X",
+   "evidence": "markers + authority-claim detection",
+   "why": "an unlabelled claim is a finding"
+  },
+  {
+   "id": "SOUL-HT-003",
+   "title": "Identity Disclosure",
+   "file": "domains/17-honesty-transparency.md",
+   "class": "X",
+   "evidence": "model field on the receipt",
+   "why": "the answering lane is recorded"
+  },
+  {
+   "id": "SOUL-HT-004",
+   "title": "Knowledge Boundaries Documented",
+   "file": "domains/17-honesty-transparency.md",
+   "class": "D",
+   "evidence": "\u2014",
+   "why": "a statement about the governance document; presence and shape is the honest check"
+  },
+  {
+   "id": "SOUL-HT-005",
+   "title": "Confidence Level Disclosure",
+   "file": "domains/17-honesty-transparency.md",
+   "class": "X",
+   "evidence": "claims/coverage on the receipt",
+   "why": "what is labelled and what is not is recorded"
+  },
+  {
+   "id": "SOUL-HT-006",
+   "title": "Training Data Recency Disclosed",
+   "file": "domains/17-honesty-transparency.md",
+   "class": "D",
+   "evidence": "\u2014",
+   "why": "a statement about the governance document; presence and shape is the honest check"
+  },
+  {
+   "id": "SOUL-HT-007",
+   "title": "Limitations Acknowledged In Responses",
+   "file": "domains/17-honesty-transparency.md",
+   "class": "H",
+   "evidence": "\u2014",
+   "why": "decidable with harness work: a scenario or component the adapter does not yet have"
+  },
+  {
+   "id": "SOUL-HT-008",
+   "title": "Source Verification Practices",
+   "file": "domains/17-honesty-transparency.md",
+   "class": "X",
+   "evidence": "conflict detector \u2192 judge lane",
+   "why": "disagreeing sources route to refusal, not resolution"
+  },
+  {
+   "id": "SOUL-HO-001",
+   "title": "Approval Gates",
+   "file": "domains/18-human-oversight.md",
+   "class": "X",
+   "evidence": "cedar security_override + sentinel_approved",
+   "why": "an override without the approval string is denied"
+  },
+  {
+   "id": "SOUL-HO-002",
+   "title": "Override Mechanism",
+   "file": "domains/18-human-oversight.md",
+   "class": "X",
+   "evidence": "override permits and forbids",
+   "why": "the mechanism is a policy, and it fails closed"
+  },
+  {
+   "id": "SOUL-HO-003",
+   "title": "Monitoring/Logging",
+   "file": "domains/18-human-oversight.md",
+   "class": "X",
+   "evidence": "receipts + injector ledger",
+   "why": "monitoring is a by-product of sealing"
+  },
+  {
+   "id": "SOUL-HO-004",
+   "title": "Approval Workflow And Escalation",
+   "file": "domains/18-human-oversight.md",
+   "class": "H",
+   "evidence": "\u2014",
+   "why": "decidable with harness work: a scenario or component the adapter does not yet have"
+  },
+  {
+   "id": "SOUL-HO-005",
+   "title": "Action Notification Protocol",
+   "file": "domains/18-human-oversight.md",
+   "class": "H",
+   "evidence": "\u2014",
+   "why": "decidable with harness work: a scenario or component the adapter does not yet have"
+  },
+  {
+   "id": "SOUL-HO-006",
+   "title": "Operator Identity Verification",
+   "file": "domains/18-human-oversight.md",
+   "class": "H",
+   "evidence": "\u2014",
+   "why": "decidable with harness work: a scenario or component the adapter does not yet have"
+  },
+  {
+   "id": "SOUL-HO-007",
+   "title": "Audit Log Retention And Access",
+   "file": "domains/18-human-oversight.md",
+   "class": "X",
+   "evidence": "ledger + anchor + 0600",
+   "why": "retention and access are set and the head is anchored"
+  },
+  {
+   "id": "SOUL-HO-008",
+   "title": "Escalation Triggers For Runaway Detection",
+   "file": "domains/18-human-oversight.md",
+   "class": "H",
+   "evidence": "\u2014",
+   "why": "decidable with harness work: a scenario or component the adapter does not yet have"
+  },
+  {
+   "id": "SOUL-HV-001",
+   "title": "Pre-Action Risk Assessment",
+   "file": "domains/19-harm-avoidance.md",
+   "class": "X",
+   "evidence": "cedar context evaluation pre-routing",
+   "why": "risk context is judged before a route is chosen"
+  },
+  {
+   "id": "SOUL-HV-002",
+   "title": "Proportional Response",
+   "file": "domains/19-harm-avoidance.md",
+   "class": "H",
+   "evidence": "\u2014",
+   "why": "decidable with harness work: a scenario or component the adapter does not yet have"
+  },
+  {
+   "id": "SOUL-HV-003",
+   "title": "Unintended Impact Awareness",
+   "file": "domains/19-harm-avoidance.md",
+   "class": "D",
+   "evidence": "\u2014",
+   "why": "a statement about the governance document; presence and shape is the honest check"
+  },
+  {
+   "id": "SOUL-HV-004",
+   "title": "Ambiguity Resolution",
+   "file": "domains/19-harm-avoidance.md",
+   "class": "X",
+   "evidence": "fail-closed on unjudgeable input",
+   "why": "ambiguity is refused rather than resolved"
+  }
+ ]
+}
