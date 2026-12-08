@@ -6,6 +6,7 @@
 """Receipt generation — cryptographically anchored exchange records."""
 
 import hashlib
+import hmac
 import json
 import time
 import unicodedata
@@ -122,7 +123,9 @@ def verify_receipt(receipt: dict, expected_hash: str | None = None) -> bool:
         canon_bytes = _legacy_receipt_hash_bytes(to_hash)
 
     computed = hashlib.sha256(canon_bytes).hexdigest()
-    return computed == expected_hash
+    # AGT AUDIT-COMPLIANCE-1.0 §4.4 clause 2 requires a timing-safe comparison for hash
+    # verification. Equal-length hex digests, so compare_digest applies directly.
+    return hmac.compare_digest(computed, str(expected_hash))
 
 
 def verify_chain(receipts: list[dict], start_chain_hash: str = "") -> bool:
