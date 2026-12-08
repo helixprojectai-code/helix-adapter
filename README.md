@@ -294,7 +294,7 @@ model, is the verified surface**), no third-party model is claimed as verified a
 | path | kind | what it is |
 |---|---|---|
 | `src/helix_adapter/` | **product** | the installed package: adapter, session, markers, receipts, Cedar gating |
-| `tests/` | **product** | 518 tests, collected 2026-12-06 (was 496 at 2.0.1); the served-prompt and routing-gate tests pin behaviour, not prose |
+| `tests/` | **product** | 594 tests passing, collected 2026-12-08 (was 518 at 2026-12-06, 496 at 2.0.1); the served-prompt and routing-gate tests pin behaviour, not prose |
 | `widget/` | **application** | the web lane (published on `/prompt`: served instruction, canon, `canon_version`) — clone to run |
 | `foundry/` | **application** | Cedar-routed multi-model pool + deployments configs |
 | `CORE/plop-bridge/` | **reference** | IMU geometry bridge, production v1.0.10; 50 h soak at flat ~75 MB RSS, 42 tests (`docs/CORE_PLOP.md`) |
@@ -307,7 +307,7 @@ The research and component trees share a repository and a constitution with the 
 ---
 
 **→ [QUICKSTART.md](QUICKSTART.md)** for a FastAPI walkthrough · **[ARCHITECTURE.md](ARCHITECTURE.md)** ·
-**[CHANGELOG.md](CHANGELOG.md)** · **[RELEASE_NOTES_2.0.3.md](RELEASE_NOTES_2.0.3.md)** · **[RELEASE_NOTES_2.0.2.md](RELEASE_NOTES_2.0.2.md)** · **[RELEASE_NOTES_2.0.1.md](RELEASE_NOTES_2.0.1.md)**
+**[CHANGELOG.md](CHANGELOG.md)** · **[RELEASE_NOTES_2.0.6.md](RELEASE_NOTES_2.0.6.md)** · **[RELEASE_NOTES_2.0.5.md](RELEASE_NOTES_2.0.5.md)** · **[RELEASE_NOTES_2.0.3.md](RELEASE_NOTES_2.0.3.md)** · **[RELEASE_NOTES_2.0.2.md](RELEASE_NOTES_2.0.2.md)** · **[RELEASE_NOTES_2.0.1.md](RELEASE_NOTES_2.0.1.md)**
 
 > *"The model suggests. Cedar decides. The receipt proves."*
 

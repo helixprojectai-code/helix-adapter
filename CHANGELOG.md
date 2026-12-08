@@ -7,6 +7,39 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.0.6] — 2026-12-08
+
+Documentation only. The claims in the tree get their shelves, and one of them gets a bound instead. Full
+account: `RELEASE_NOTES_2.0.6.md`.
+
+### Added
+
+- **`docs/RLHF_IS_MOOT.md`** — the reasoning the two-gate split rests on: preference training moves a
+  distribution over text, harm is decided by what a system is permitted to do, a distribution is not a
+  predicate. States where Lean legitimately enters and carries its own limits in the body rather than a
+  footnote. Attribution line names the byline, the drafting model, and the closing couplet's author.
+
+### Changed (reader-visible)
+
+- **The specification deposit is on the front door.** The README now carries the Zenodo DOI for the
+  specification behind this adapter (`10.5281/zenodo.21270562`), which previously appeared only in
+  `RELEASE_NOTES_1.7.4.md`, the CHANGELOG and `archive/`. The sentence states that the record is the
+  specification, not this package's current release.
+- **The simulation label travels with the 5 ppm figures.** `ARCHITECTURE.md` §5.3 now reads "simulated: 5 ppm
+  curvature, 45 ppm dilation", with a sentence saying these are simulation results from a constructed metric.
+  `docs/SPACETIME.md` has always labelled itself; the summary did not.
+- **`docs/PQC_ENGINE.md` gains its scope line.** "Status: Validated" now carries what that word covers:
+  benchmarked and DOI'd, no adversarial cryptanalysis performed. Unitarity and timings are correctness and
+  performance measurements, not a security analysis. The construction is unbroken and unexamined, not proven.
+  The full rewrite of that register is owed separately.
+
+### Not in this release
+
+- The R4 forced-prefix arm is not written: entropy collapse by token 3 remains a one-model, one-prompt-set,
+  one-night measurement, and nothing here strengthens it.
+- The R4 per-sample export is not in the estate; the raw JSON lived on a decommissioned node.
+- The red-team payload set and per-payload outcomes remain outside this repository, as the README states.
+
 ## [2.0.5] — 2026-12-07
 
 The drift metric stops taxing abbreviations, and the console scripts answer `--help`. The metric change is
