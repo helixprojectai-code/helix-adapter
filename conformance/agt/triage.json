@@ -1,0 +1,966 @@
+{
+ "provenance": {
+  "spec": "AGT Audit and Compliance Specification 1.0-DRAFT (Microsoft)",
+  "unit": "normative clause; classification per section, inherited by its clauses",
+  "why_section_level": "241 clauses individually judged would be 241 opinions; section-level is checkable against titles and the X sections are drilled down in checks.py",
+  "default": "H, never D \u2014 a default of D would flatter the spec"
+ },
+ "clause_counts": {
+  "X": 29,
+  "H": 210,
+  "D": 2
+ },
+ "section_counts": {
+  "X": 12,
+  "H": 91,
+  "D": 2
+ },
+ "total": 241,
+ "rows": [
+  {
+   "section": "3.1",
+   "title": "System Context",
+   "binding": "pure",
+   "clauses": 7,
+   "class": "X",
+   "evidence": "receipts + hash chain + merkle root",
+   "note": "the five properties it demands (capture, integrity, assessment, correlation, export) each have an artefact here; export is the ledger itself"
+  },
+  {
+   "section": "3.4",
+   "title": "Threading Model",
+   "binding": "pure",
+   "clauses": 5,
+   "class": "X",
+   "evidence": "journal lock + concurrency tests",
+   "note": "thread-safety and serialized writes are exercised by the concurrent-seal tests, not asserted"
+  },
+  {
+   "section": "3.5",
+   "title": "Failure Semantics",
+   "binding": "pure",
+   "clauses": 4,
+   "class": "X",
+   "evidence": "fail-closed evaluation tests",
+   "note": "engine errors deny rather than default; measured in the routing fail-closed suite"
+  },
+  {
+   "section": "4.1",
+   "title": "Agent OS Audit Entry",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "X",
+   "evidence": "receipt canonical schema",
+   "note": "the schema exists as code and every receipt carries it"
+  },
+  {
+   "section": "4.2",
+   "title": "Default Implementation -- Agent OS `AuditEntry`",
+   "binding": "default",
+   "clauses": 1,
+   "class": "X",
+   "evidence": "make_receipt",
+   "note": "the default entry shape is the implementation itself"
+  },
+  {
+   "section": "4.3.1",
+   "title": "Additive Tamper-Evidence Fields",
+   "binding": "pure",
+   "clauses": 2,
+   "class": "X",
+   "evidence": "receipt_hash_bytes excludes integrity fields",
+   "note": "clause 2 says these fields are outside the canonical hash; that is exactly testable, and tested"
+  },
+  {
+   "section": "4.4",
+   "title": "Entry Hash Computation",
+   "binding": "pure",
+   "clauses": 2,
+   "class": "X",
+   "evidence": "canonicalize() + receipt_hash_bytes()",
+   "note": "hash computation is deterministic and excludes integrity fields; timing-safe comparison is a static property of the verifier"
+  },
+  {
+   "section": "4.5",
+   "title": "Environment Auto-Population",
+   "binding": "default",
+   "clauses": 1,
+   "class": "D",
+   "evidence": "\u2014",
+   "note": "environment auto-population is deployment policy, not something this package decides"
+  },
+  {
+   "section": "5.1",
+   "title": "Backend Protocol",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "the AGT backend SPI is a protocol this package does not implement"
+  },
+  {
+   "section": "5.2",
+   "title": "Backend Requirements",
+   "binding": "pure",
+   "clauses": 4,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "same: protocol conformance needs an adapter before it can be checked"
+  },
+  {
+   "section": "5.3",
+   "title": "JSONL File Backend",
+   "binding": "default",
+   "clauses": 5,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "JSONL backend is a reference implementation we do not ship"
+  },
+  {
+   "section": "5.4",
+   "title": "In-Memory Backend",
+   "binding": "default",
+   "clauses": 2,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "in-memory backend likewise"
+  },
+  {
+   "section": "5.5",
+   "title": "Logging Backend",
+   "binding": "default",
+   "clauses": 2,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "logging backend likewise"
+  },
+  {
+   "section": "5.6",
+   "title": "Multi-Backend Fan-Out",
+   "binding": "pure",
+   "clauses": 5,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "multi-backend fan-out likewise"
+  },
+  {
+   "section": "6.1",
+   "title": "Schema Version",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "schema version string: checkable once events are emitted; none are"
+  },
+  {
+   "section": "6.2",
+   "title": "Governance Event Kind Enumeration",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "event kind enumeration: same"
+  },
+  {
+   "section": "6.3",
+   "title": "Governance Event Schema",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "governance event schema: same"
+  },
+  {
+   "section": "6.4",
+   "title": "Event Immutability",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "X",
+   "evidence": "receipt immutability drill",
+   "note": "mutating a sealed entry changes the chain and the root; run in the checks module"
+  },
+  {
+   "section": "6.5",
+   "title": "Event Identity",
+   "binding": "pure",
+   "clauses": 2,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "event identity uniqueness: needs the event envelope first"
+  },
+  {
+   "section": "7.1",
+   "title": "Sink Protocol",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "decidable with an adapter or harness this package does not yet have"
+  },
+  {
+   "section": "7.3",
+   "title": "Sink Behavioral Requirements",
+   "binding": "pure",
+   "clauses": 5,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "decidable with an adapter or harness this package does not yet have"
+  },
+  {
+   "section": "7.5",
+   "title": "Legacy Bridge -- AuditBackendSinkAdapter",
+   "binding": "default",
+   "clauses": 2,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "decidable with an adapter or harness this package does not yet have"
+  },
+  {
+   "section": "8.1",
+   "title": "Processing Model",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "8.2",
+   "title": "Configuration",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "8.3",
+   "title": "Backpressure Policy",
+   "binding": "pure",
+   "clauses": 4,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "8.4",
+   "title": "Circuit Breaker",
+   "binding": "pure",
+   "clauses": 4,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "8.5",
+   "title": "Worker Thread",
+   "binding": "default",
+   "clauses": 4,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "9.1",
+   "title": "Purpose",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "9.2",
+   "title": "Chain Structure",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "X",
+   "evidence": "receipt fields hash + chain_hash",
+   "note": "the chain entry shape the clause demands is the receipt's own integrity fields"
+  },
+  {
+   "section": "9.3",
+   "title": "Merkle Tree Construction",
+   "binding": "pure",
+   "clauses": 2,
+   "class": "X",
+   "evidence": "MerkleTree.from receipts",
+   "note": "incremental tree with stored historical roots; append and proof are runnable"
+  },
+  {
+   "section": "9.5",
+   "title": "Proof Generation",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "9.7",
+   "title": "Chain Verification",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "X",
+   "evidence": "verify_chain()",
+   "note": "chain verification exists and is exercised by the suite"
+  },
+  {
+   "section": "10.1",
+   "title": "Supported Frameworks",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "10.2",
+   "title": "Compliance Control Schema",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "10.6",
+   "title": "Compliance Violation",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "10.7",
+   "title": "Compliance Report",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "10.8",
+   "title": "Score Calculation",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "10.9",
+   "title": "Compliance Check",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "10.10",
+   "title": "Violation Remediation",
+   "binding": "pure",
+   "clauses": 2,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "11.2",
+   "title": "Data Source Protocols",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "decidable with an adapter or harness this package does not yet have"
+  },
+  {
+   "section": "11.3",
+   "title": "BOM Field Categories",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "11.5",
+   "title": "Required BOM Fields",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "11.6",
+   "title": "Optional BOM Fields",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "11.8",
+   "title": "Reconstruction Algorithm",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "11.9",
+   "title": "Batch Reconstruction",
+   "binding": "pure",
+   "clauses": 2,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "12.1",
+   "title": "Purpose",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "12.2",
+   "title": "Event Types",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "12.4",
+   "title": "Event Immutability",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "Hypervisor event immutability: a component this codebase does not have"
+  },
+  {
+   "section": "12.5",
+   "title": "Event Bus Capacity",
+   "binding": "pure",
+   "clauses": 4,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "decidable with an adapter or harness this package does not yet have"
+  },
+  {
+   "section": "12.6",
+   "title": "Subscription Model",
+   "binding": "pure",
+   "clauses": 4,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "12.7",
+   "title": "Query Interface",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "13.2",
+   "title": "VFS Change Record",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "13.4",
+   "title": "Delta Hash Computation",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "semantic delta hashing: no delta engine here"
+  },
+  {
+   "section": "13.5",
+   "title": "Chain Integrity",
+   "binding": "pure",
+   "clauses": 4,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "delta chain expects verify_chain() -> (bool, description); ours returns bool"
+  },
+  {
+   "section": "13.6",
+   "title": "Turn Counter",
+   "binding": "pure",
+   "clauses": 3,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "14.3.2",
+   "title": "verify(session_id, delta_engine)",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "decidable with an adapter or harness this package does not yet have"
+  },
+  {
+   "section": "14.4",
+   "title": "External Anchoring",
+   "binding": "pure",
+   "clauses": 2,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "15.3.1",
+   "title": "POST /api/v1/audit/log",
+   "binding": "pure",
+   "clauses": 4,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "15.3.2",
+   "title": "POST /api/v1/audit/batch",
+   "binding": "pure",
+   "clauses": 3,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "15.4",
+   "title": "Authentication and Authorization",
+   "binding": "pure",
+   "clauses": 4,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "15.5",
+   "title": "Rate Limiting",
+   "binding": "pure",
+   "clauses": 3,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "16.1",
+   "title": "Purpose",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "16.2",
+   "title": "OTel Logs Backend",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "decidable with an adapter or harness this package does not yet have"
+  },
+  {
+   "section": "16.3",
+   "title": "Attribute Namespace",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "16.4",
+   "title": "Event Domain and Name",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "16.6",
+   "title": "Metadata Promotion",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "16.7",
+   "title": "Conditional Import",
+   "binding": "default",
+   "clauses": 3,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "17.1",
+   "title": "Purpose",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "17.2",
+   "title": "JSON Log Format",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "17.3",
+   "title": "Governance Extension Fields",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "17.4",
+   "title": "Governance Logger Methods",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "17.5",
+   "title": "Logger Factory",
+   "binding": "pure",
+   "clauses": 3,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "18.3",
+   "title": "Flight Recorder Emitter",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "18.5",
+   "title": "Attribute Namespace",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "19.1",
+   "title": "Purpose",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "19.3",
+   "title": "Violation Handling",
+   "binding": "pure",
+   "clauses": 5,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "19.4",
+   "title": "Gym-Compatible Interface",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "19.5",
+   "title": "Metrics Collection",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "19.6",
+   "title": "Violation Record Schema",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "20.1",
+   "title": "Purpose",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "20.3.1",
+   "title": "Trace-Based Correlation",
+   "binding": "pure",
+   "clauses": 3,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "decidable with an adapter or harness this package does not yet have"
+  },
+  {
+   "section": "20.3.2",
+   "title": "Session-Based Correlation",
+   "binding": "pure",
+   "clauses": 3,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "decidable with an adapter or harness this package does not yet have"
+  },
+  {
+   "section": "20.3.3",
+   "title": "Agent-Based Correlation",
+   "binding": "pure",
+   "clauses": 3,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "decidable with an adapter or harness this package does not yet have"
+  },
+  {
+   "section": "20.3.4",
+   "title": "Causal Correlation",
+   "binding": "pure",
+   "clauses": 3,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "decidable with an adapter or harness this package does not yet have"
+  },
+  {
+   "section": "20.4",
+   "title": "CloudEvents Mapping",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "21.1",
+   "title": "Audit System Security Properties",
+   "binding": "pure",
+   "clauses": 6,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "21.2.4",
+   "title": "Timing Attacks on Verification",
+   "binding": "pure",
+   "clauses": 2,
+   "class": "X",
+   "evidence": "hmac.compare_digest in verify_receipt",
+   "note": "clause 1 is the exact defect this triage found; fixed and pinned by a test"
+  },
+  {
+   "section": "21.3",
+   "title": "Cryptographic Requirements",
+   "binding": "pure",
+   "clauses": 4,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "21.4",
+   "title": "Access Control",
+   "binding": "pure",
+   "clauses": 4,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "file modes are 0600 on the estate (set 2026-12-08) but there is no automated check, and audit-endpoint auth is the gate rather than the ledger"
+  },
+  {
+   "section": "21.5",
+   "title": "Data Protection",
+   "binding": "pure",
+   "clauses": 3,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "22.1.1",
+   "title": "Embedded (Single-Process)",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "22.1.2",
+   "title": "Sidecar",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "22.1.3",
+   "title": "Centralized",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "22.2",
+   "title": "Storage Backends",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "decidable with an adapter or harness this package does not yet have"
+  },
+  {
+   "section": "22.3",
+   "title": "Retention Management",
+   "binding": "pure",
+   "clauses": 5,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "configurable retention with a 90-day default and automatic purge: not implemented for ledger rows; the snapshot prune is a different store"
+  },
+  {
+   "section": "22.4",
+   "title": "Monitoring",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "22.5",
+   "title": "High Availability",
+   "binding": "pure",
+   "clauses": 4,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "22.6",
+   "title": "Performance Requirements",
+   "binding": "pure",
+   "clauses": 4,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "22.7",
+   "title": "Disaster Recovery",
+   "binding": "pure",
+   "clauses": 2,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "23.1.1",
+   "title": "Level 1 -- Basic Audit",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "23.1.2",
+   "title": "Level 2 -- Governance Events",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "23.1.3",
+   "title": "Level 3 -- Full Compliance",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "23.2",
+   "title": "Conformance Declaration",
+   "binding": "pure",
+   "clauses": 1,
+   "class": "D",
+   "evidence": "\u2014",
+   "note": "documents or describes rather than obliges a runnable system"
+  },
+  {
+   "section": "23.3",
+   "title": "Extension Guidelines",
+   "binding": "pure",
+   "clauses": 4,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  },
+  {
+   "section": "24",
+   "title": "Appendices",
+   "binding": "pure",
+   "clauses": 25,
+   "class": "H",
+   "evidence": "\u2014",
+   "note": "unclassified section defaults to harness work, never to declarative"
+  }
+ ]
+}

@@ -1,0 +1,2446 @@
+{
+ "provenance": {
+  "spec": "AGT Audit and Compliance Specification",
+  "version": "1.0-DRAFT",
+  "maintainer": "Microsoft (Agent Governance Toolkit)",
+  "url": "https://raw.githubusercontent.com/microsoft/agent-governance-toolkit/main/docs/specs/AUDIT-COMPLIANCE-1.0.md",
+  "extracted": "2026-12-08",
+  "rule": "numbered sections \u00a7N.N; unit = a sentence containing an uppercase RFC 2119 keyword; id = AGT-<section>-<ordinal within section>",
+  "excluded": "all of \u00a71 (front matter, including the RFC 2119 boilerplate that defines the key words) and \u00a72 (terminology and definition tables) \u2014 they describe the document rather than oblige a system",
+  "unit": "one clause per bullet (the spec's own form) or per sentence inside a paragraph; markdown table rows dropped",
+  "raw_keyword_occurrences": 329,
+  "why_counts_differ": "raw keyword occurrences exceed clause count because one clause often carries several keywords and because tables repeat them",
+  "binding_classes": "pure = [Pure Specification]; default = [Default Implementation] (a conforming party MAY substitute its own)",
+  "stated_count_in_spec": null,
+  "note": "This spec states no total requirement count and has no per-control ids, so the count is ours and is reported with the rule that produced it. Re-extraction is the only way to see the standard move under a published claim."
+ },
+ "counts": {
+  "total": 241,
+  "must_class": 211,
+  "should_class": 33,
+  "pure": 221,
+  "default": 20
+ },
+ "controls": [
+  {
+   "id": "AGT-3.1-1",
+   "section": "3.1",
+   "section_title": "System Context",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The AGT Audit and Compliance system MUST provide:"
+  },
+  {
+   "id": "AGT-3.1-2",
+   "section": "3.1",
+   "section_title": "System Context",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "**Universal audit capture** -- Every governance-relevant event across all AGT components MUST be captured in a structured, queryable format."
+  },
+  {
+   "id": "AGT-3.1-3",
+   "section": "3.1",
+   "section_title": "System Context",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "**Cryptographic integrity** -- Audit chains MUST be tamper-evident through hash-linking."
+  },
+  {
+   "id": "AGT-3.1-4",
+   "section": "3.1",
+   "section_title": "System Context",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "**Multi-framework compliance** -- The system MUST support concurrent assessment against multiple regulatory frameworks."
+  },
+  {
+   "id": "AGT-3.1-5",
+   "section": "3.1",
+   "section_title": "System Context",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "**Cross-component correlation** -- Events from different AGT components MUST be correlatable via shared identifiers (trace IDs, session IDs, agent DIDs)."
+  },
+  {
+   "id": "AGT-3.1-6",
+   "section": "3.1",
+   "section_title": "System Context",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "**Pluggable export** -- Audit data MUST be exportable to arbitrary backends without modifying core logic."
+  },
+  {
+   "id": "AGT-3.1-7",
+   "section": "3.1",
+   "section_title": "System Context",
+   "binding": "pure",
+   "keywords": [
+    "MUST NOT"
+   ],
+   "text": "**Non-blocking operation** -- Audit capture MUST NOT block the critical path of governance decisions."
+  },
+  {
+   "id": "AGT-3.4-1",
+   "section": "3.4",
+   "section_title": "Threading Model",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Audit entry creation MUST be thread-safe."
+  },
+  {
+   "id": "AGT-3.4-2",
+   "section": "3.4",
+   "section_title": "Threading Model",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Backend writes MUST be serialized per-backend (implementations MAY use locks, queues, or actor patterns)."
+  },
+  {
+   "id": "AGT-3.4-3",
+   "section": "3.4",
+   "section_title": "Threading Model",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The event processor MUST use a dedicated background thread for batch export."
+  },
+  {
+   "id": "AGT-3.4-4",
+   "section": "3.4",
+   "section_title": "Threading Model",
+   "binding": "pure",
+   "keywords": [
+    "MUST NOT"
+   ],
+   "text": "Event sink `emit()` calls MUST NOT raise exceptions to the caller."
+  },
+  {
+   "id": "AGT-3.4-5",
+   "section": "3.4",
+   "section_title": "Threading Model",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "All shared state access MUST be protected against concurrent modification."
+  },
+  {
+   "id": "AGT-3.5-1",
+   "section": "3.5",
+   "section_title": "Failure Semantics",
+   "binding": "pure",
+   "keywords": [
+    "MUST NOT"
+   ],
+   "text": "Individual backend failures MUST NOT prevent other backends from receiving entries."
+  },
+  {
+   "id": "AGT-3.5-2",
+   "section": "3.5",
+   "section_title": "Failure Semantics",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The event processor MUST implement circuit-breaker semantics to avoid cascading failures."
+  },
+  {
+   "id": "AGT-3.5-3",
+   "section": "3.5",
+   "section_title": "Failure Semantics",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "When queue capacity is reached, the processor MUST apply DROP_OLDEST backpressure policy."
+  },
+  {
+   "id": "AGT-3.5-4",
+   "section": "3.5",
+   "section_title": "Failure Semantics",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "Dropped events SHOULD be counted and reported via metrics. ---"
+  },
+  {
+   "id": "AGT-4.1-1",
+   "section": "4.1",
+   "section_title": "Agent OS Audit Entry",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "An Audit Entry MUST contain the following fields:"
+  },
+  {
+   "id": "AGT-4.2-1",
+   "section": "4.2",
+   "section_title": "Default Implementation -- Agent OS `AuditEntry`",
+   "binding": "default",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "```python @dataclass class AuditEntry: timestamp: str # ISO 8601 UTC event_type: str agent_id: str action: str decision: str reason: str = \"\" latency_ms: float = 0.0 metadata: dict = field(default_factory=dict) ``` The `GovernanceAuditLogger.log_decision()` convenience method MUST set `event_type` to `\"governance_decision\"` and populate `timestamp` automatically using the current UTC time."
+  },
+  {
+   "id": "AGT-4.3.1-1",
+   "section": "4.3.1",
+   "section_title": "Additive Tamper-Evidence Fields",
+   "binding": "pure",
+   "keywords": [
+    "MUST NOT"
+   ],
+   "text": "Implementations MAY populate these fields. Verifiers MUST NOT treat their presence or absence as a conformance signal."
+  },
+  {
+   "id": "AGT-4.3.1-2",
+   "section": "4.3.1",
+   "section_title": "Additive Tamper-Evidence Fields",
+   "binding": "pure",
+   "keywords": [
+    "MUST NOT"
+   ],
+   "text": "Because these fields are not in the canonical hash, a tampering party can mutate them without invalidating `entry_hash`. Implementations and verifiers MUST NOT rely on these fields for tamper detection in v1.0. Spec v1.1 will extend the \u00a74.4 canonical field set to include these fields under an explicit schema-version selector, providing tamper-evident coverage while preserving v1.0 verification se"
+  },
+  {
+   "id": "AGT-4.4-1",
+   "section": "4.4",
+   "section_title": "Entry Hash Computation",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Implementations MUST compute entry hashes using the following algorithm:"
+  },
+  {
+   "id": "AGT-4.4-2",
+   "section": "4.4",
+   "section_title": "Entry Hash Computation",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Encode the hash as a lowercase hexadecimal string. Hash verification MUST use timing-safe comparison (e.g., `hmac.compare_digest`) to prevent timing side-channel attacks."
+  },
+  {
+   "id": "AGT-4.5-1",
+   "section": "4.5",
+   "section_title": "Environment Auto-Population",
+   "binding": "default",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "The Agent Mesh audit entry SHOULD auto-populate contextual fields from environment variables: ---"
+  },
+  {
+   "id": "AGT-5.1-1",
+   "section": "5.1",
+   "section_title": "Backend Protocol",
+   "binding": "pure",
+   "keywords": [
+    "MUST",
+    "MUST NOT",
+    "SHOULD"
+   ],
+   "text": "An Audit Backend MUST implement the following interface: ```python class AuditBackend(Protocol): def write(self, entry: AuditEntry) -> None: \"\"\"Persist a single audit entry. Implementations MUST NOT raise exceptions to the caller. Implementations MUST be thread-safe. \"\"\" ... def flush(self) -> None: \"\"\"Flush any buffered entries to persistent storage. Implementations SHOULD ensure all previously w"
+  },
+  {
+   "id": "AGT-5.2-1",
+   "section": "5.2",
+   "section_title": "Backend Requirements",
+   "binding": "pure",
+   "keywords": [
+    "MUST",
+    "MUST NOT"
+   ],
+   "text": "A backend `write()` method MUST NOT raise exceptions. Failures MUST be handled internally (logged, counted, retried -- implementation-defined)."
+  },
+  {
+   "id": "AGT-5.2-2",
+   "section": "5.2",
+   "section_title": "Backend Requirements",
+   "binding": "pure",
+   "keywords": [
+    "MUST",
+    "MUST NOT"
+   ],
+   "text": "A backend `write()` method MUST be thread-safe. Multiple concurrent callers MUST NOT corrupt internal state or produce garbled output."
+  },
+  {
+   "id": "AGT-5.2-3",
+   "section": "5.2",
+   "section_title": "Backend Requirements",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "A backend `flush()` method SHOULD ensure durability of all previously accepted entries."
+  },
+  {
+   "id": "AGT-5.2-4",
+   "section": "5.2",
+   "section_title": "Backend Requirements",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "Backends SHOULD implement a `close()` method for graceful resource cleanup."
+  },
+  {
+   "id": "AGT-5.3-1",
+   "section": "5.3",
+   "section_title": "JSONL File Backend",
+   "binding": "default",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The backend MUST use a threading lock to serialize write access."
+  },
+  {
+   "id": "AGT-5.3-2",
+   "section": "5.3",
+   "section_title": "JSONL File Backend",
+   "binding": "default",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "On POSIX systems, the backend MUST create audit files with permission mode `0o600` (owner read/write only)."
+  },
+  {
+   "id": "AGT-5.3-3",
+   "section": "5.3",
+   "section_title": "JSONL File Backend",
+   "binding": "default",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The backend MUST create parent directories automatically if they do not exist."
+  },
+  {
+   "id": "AGT-5.3-4",
+   "section": "5.3",
+   "section_title": "JSONL File Backend",
+   "binding": "default",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Each line MUST be a complete, valid JSON object terminated by a newline character."
+  },
+  {
+   "id": "AGT-5.3-5",
+   "section": "5.3",
+   "section_title": "JSONL File Backend",
+   "binding": "default",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The backend MUST implement `close()` to flush and close the underlying file handle."
+  },
+  {
+   "id": "AGT-5.4-1",
+   "section": "5.4",
+   "section_title": "In-Memory Backend",
+   "binding": "default",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Entries MUST be appended to an internal `entries: list[AuditEntry]` attribute."
+  },
+  {
+   "id": "AGT-5.4-2",
+   "section": "5.4",
+   "section_title": "In-Memory Backend",
+   "binding": "default",
+   "keywords": [
+    "NOT RECOMMENDED"
+   ],
+   "text": "This backend is NOT RECOMMENDED for production use."
+  },
+  {
+   "id": "AGT-5.5-1",
+   "section": "5.5",
+   "section_title": "Logging Backend",
+   "binding": "default",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Entries MUST be logged at INFO level."
+  },
+  {
+   "id": "AGT-5.5-2",
+   "section": "5.5",
+   "section_title": "Logging Backend",
+   "binding": "default",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The default logger name MUST be `\"agent_os.audit\"`."
+  },
+  {
+   "id": "AGT-5.6-1",
+   "section": "5.6",
+   "section_title": "Multi-Backend Fan-Out",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The audit logger MUST support dispatching entries to multiple backends simultaneously."
+  },
+  {
+   "id": "AGT-5.6-2",
+   "section": "5.6",
+   "section_title": "Multi-Backend Fan-Out",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The `add_backend()` method MUST register additional backends at runtime."
+  },
+  {
+   "id": "AGT-5.6-3",
+   "section": "5.6",
+   "section_title": "Multi-Backend Fan-Out",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The `log()` method MUST write to ALL registered backends."
+  },
+  {
+   "id": "AGT-5.6-4",
+   "section": "5.6",
+   "section_title": "Multi-Backend Fan-Out",
+   "binding": "pure",
+   "keywords": [
+    "MUST NOT"
+   ],
+   "text": "Failure in one backend MUST NOT prevent delivery to other backends."
+  },
+  {
+   "id": "AGT-5.6-5",
+   "section": "5.6",
+   "section_title": "Multi-Backend Fan-Out",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The `flush()` method MUST flush ALL registered backends. ---"
+  },
+  {
+   "id": "AGT-6.1-1",
+   "section": "6.1",
+   "section_title": "Schema Version",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "All governance events MUST carry a `schema_version` field. The current schema version is `\"1\"`. Consumers MUST reject events with unrecognized schema versions."
+  },
+  {
+   "id": "AGT-6.2-1",
+   "section": "6.2",
+   "section_title": "Governance Event Kind Enumeration",
+   "binding": "pure",
+   "keywords": [
+    "MUST",
+    "MUST NOT"
+   ],
+   "text": "Implementations MUST support the following event kinds: Implementations MAY extend this enumeration with additional kinds but MUST NOT remove or rename existing kinds."
+  },
+  {
+   "id": "AGT-6.3-1",
+   "section": "6.3",
+   "section_title": "Governance Event Schema",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "A Governance Event MUST contain:"
+  },
+  {
+   "id": "AGT-6.4-1",
+   "section": "6.4",
+   "section_title": "Event Immutability",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Governance events MUST be immutable after creation. Implementations MUST use frozen dataclasses, immutable records, or equivalent language constructs to enforce this."
+  },
+  {
+   "id": "AGT-6.5-1",
+   "section": "6.5",
+   "section_title": "Event Identity",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Each event MUST have a globally unique `event_id`."
+  },
+  {
+   "id": "AGT-6.5-2",
+   "section": "6.5",
+   "section_title": "Event Identity",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The default generation strategy MUST use UUID v4 (hex encoding without hyphens)."
+  },
+  {
+   "id": "AGT-7.1-1",
+   "section": "7.1",
+   "section_title": "Sink Protocol",
+   "binding": "pure",
+   "keywords": [
+    "MUST",
+    "MUST NOT",
+    "SHOULD"
+   ],
+   "text": "A Governance Event Sink MUST implement the following interface: ```python @runtime_checkable class GovernanceEventSink(Protocol): def emit(self, events: Sequence[GovernanceEvent]) -> SinkExportResult: \"\"\"Export a batch of governance events. MUST NOT raise exceptions. MUST be thread-safe. Returns SinkExportResult indicating success, failure, or drop. \"\"\" ... def shutdown(self, timeout_ms: int = 500"
+  },
+  {
+   "id": "AGT-7.3-1",
+   "section": "7.3",
+   "section_title": "Sink Behavioral Requirements",
+   "binding": "pure",
+   "keywords": [
+    "MUST",
+    "MUST NOT"
+   ],
+   "text": "`emit()` MUST NOT raise exceptions under any circumstances. All errors MUST be handled internally and indicated via the return code."
+  },
+  {
+   "id": "AGT-7.3-2",
+   "section": "7.3",
+   "section_title": "Sink Behavioral Requirements",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "`emit()` MUST be thread-safe. Multiple threads MAY call emit() concurrently."
+  },
+  {
+   "id": "AGT-7.3-3",
+   "section": "7.3",
+   "section_title": "Sink Behavioral Requirements",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "`shutdown()` SHOULD flush buffered events before returning."
+  },
+  {
+   "id": "AGT-7.3-4",
+   "section": "7.3",
+   "section_title": "Sink Behavioral Requirements",
+   "binding": "pure",
+   "keywords": [
+    "MUST",
+    "SHOULD"
+   ],
+   "text": "`shutdown()` MUST return within the specified timeout. If flush cannot complete in time, the implementation SHOULD return `False` and abandon remaining events."
+  },
+  {
+   "id": "AGT-7.3-5",
+   "section": "7.3",
+   "section_title": "Sink Behavioral Requirements",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "`force_flush()` MUST attempt immediate export of all buffered events."
+  },
+  {
+   "id": "AGT-7.5-1",
+   "section": "7.5",
+   "section_title": "Legacy Bridge -- AuditBackendSinkAdapter",
+   "binding": "default",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The adapter MUST convert each `GovernanceEvent` to an `AuditEntry` for the wrapped backend."
+  },
+  {
+   "id": "AGT-7.5-2",
+   "section": "7.5",
+   "section_title": "Legacy Bridge -- AuditBackendSinkAdapter",
+   "binding": "default",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The adapter MUST return `SinkExportResult.SUCCESS` after successful write. ---"
+  },
+  {
+   "id": "AGT-8.1-1",
+   "section": "8.1",
+   "section_title": "Processing Model",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The Governance Event Processor MUST implement a BatchSpanProcessor-style pattern:"
+  },
+  {
+   "id": "AGT-8.2-1",
+   "section": "8.2",
+   "section_title": "Configuration",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The processor MUST support the following configuration parameters:"
+  },
+  {
+   "id": "AGT-8.3-1",
+   "section": "8.3",
+   "section_title": "Backpressure Policy",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The processor MUST apply a DROP_OLDEST policy, removing the oldest event from the queue to make room for the new event."
+  },
+  {
+   "id": "AGT-8.3-2",
+   "section": "8.3",
+   "section_title": "Backpressure Policy",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Dropped events MUST be counted."
+  },
+  {
+   "id": "AGT-8.3-3",
+   "section": "8.3",
+   "section_title": "Backpressure Policy",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "Implementations SHOULD expose a metric for dropped event count."
+  },
+  {
+   "id": "AGT-8.3-4",
+   "section": "8.3",
+   "section_title": "Backpressure Policy",
+   "binding": "pure",
+   "keywords": [
+    "MUST NOT"
+   ],
+   "text": "The processor MUST NOT block the caller when the queue is full."
+  },
+  {
+   "id": "AGT-8.4-1",
+   "section": "8.4",
+   "section_title": "Circuit Breaker",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The processor MUST implement circuit-breaker semantics for sink exports:"
+  },
+  {
+   "id": "AGT-8.4-2",
+   "section": "8.4",
+   "section_title": "Circuit Breaker",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "**Threshold**: After N consecutive export failures (default: 5), the circuit breaker MUST open."
+  },
+  {
+   "id": "AGT-8.4-3",
+   "section": "8.4",
+   "section_title": "Circuit Breaker",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "**Cooldown**: While open, the circuit breaker MUST skip export attempts for a cooldown period (default: 60 seconds)."
+  },
+  {
+   "id": "AGT-8.4-4",
+   "section": "8.4",
+   "section_title": "Circuit Breaker",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "**Half-Open**: After cooldown expires, the next export attempt MUST be allowed. If successful, the circuit breaker closes. If failed, it remains open for another cooldown period."
+  },
+  {
+   "id": "AGT-8.5-1",
+   "section": "8.5",
+   "section_title": "Worker Thread",
+   "binding": "default",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The worker thread MUST be named `\"agt-governance-event-processor\"`."
+  },
+  {
+   "id": "AGT-8.5-2",
+   "section": "8.5",
+   "section_title": "Worker Thread",
+   "binding": "default",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The worker thread MUST be a daemon thread (does not prevent process exit)."
+  },
+  {
+   "id": "AGT-8.5-3",
+   "section": "8.5",
+   "section_title": "Worker Thread",
+   "binding": "default",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The worker thread MUST wake on either: schedule delay expiry, or queue reaching max batch size."
+  },
+  {
+   "id": "AGT-8.5-4",
+   "section": "8.5",
+   "section_title": "Worker Thread",
+   "binding": "default",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "On shutdown, the worker thread MUST attempt to flush remaining queued events within the export timeout."
+  },
+  {
+   "id": "AGT-9.1-1",
+   "section": "9.1",
+   "section_title": "Purpose",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The Merkle Audit Chain provides tamper-evident audit logging. Any modification to a historical audit entry MUST be detectable through hash verification."
+  },
+  {
+   "id": "AGT-9.2-1",
+   "section": "9.2",
+   "section_title": "Chain Structure",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Each audit entry in the chain MUST include:"
+  },
+  {
+   "id": "AGT-9.3-1",
+   "section": "9.3",
+   "section_title": "Merkle Tree Construction",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "In addition to the linear chain, implementations MUST maintain a Merkle tree over entry hashes for efficient proof generation:"
+  },
+  {
+   "id": "AGT-9.3-2",
+   "section": "9.3",
+   "section_title": "Merkle Tree Construction",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The tree MUST be built incrementally as entries are added."
+  },
+  {
+   "id": "AGT-9.5-1",
+   "section": "9.5",
+   "section_title": "Proof Generation",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The `get_proof(entry_id)` method MUST return an inclusion proof consisting of a list of `(hash, position)` tuples where position is either `\"left\"` or `\"right\"`, indicating which sibling hash to combine at each tree level."
+  },
+  {
+   "id": "AGT-9.7-1",
+   "section": "9.7",
+   "section_title": "Chain Verification",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The `verify_chain()` method MUST:"
+  },
+  {
+   "id": "AGT-10.1-1",
+   "section": "10.1",
+   "section_title": "Supported Frameworks",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Implementations MUST support the following compliance frameworks: Implementations MAY support additional frameworks."
+  },
+  {
+   "id": "AGT-10.2-1",
+   "section": "10.2",
+   "section_title": "Compliance Control Schema",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Each compliance control MUST define:"
+  },
+  {
+   "id": "AGT-10.6-1",
+   "section": "10.6",
+   "section_title": "Compliance Violation",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "A compliance violation MUST record:"
+  },
+  {
+   "id": "AGT-10.7-1",
+   "section": "10.7",
+   "section_title": "Compliance Report",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "A compliance report MUST contain:"
+  },
+  {
+   "id": "AGT-10.8-1",
+   "section": "10.8",
+   "section_title": "Score Calculation",
+   "binding": "pure",
+   "keywords": [
+    "MUST",
+    "MUST NOT"
+   ],
+   "text": "The compliance score MUST be computed as: ``` compliance_score = (controls_met / total_controls) * 100 ``` Where `controls_met = count(assessed_controls - violated_controls)`. A control is considered violated if ANY violation references that control's `control_id` during the assessment period. A control is considered assessed if a compliance check evaluated it during the assessment period (and, wh"
+  },
+  {
+   "id": "AGT-10.9-1",
+   "section": "10.9",
+   "section_title": "Compliance Check",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The `check_compliance(action_type, evidence)` method MUST:"
+  },
+  {
+   "id": "AGT-10.10-1",
+   "section": "10.10",
+   "section_title": "Violation Remediation",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The `remediate_violation(violation_id, notes)` method MUST:"
+  },
+  {
+   "id": "AGT-10.10-2",
+   "section": "10.10",
+   "section_title": "Violation Remediation",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Return the updated violation object. If the violation ID is not found, the method MUST raise an appropriate error. ---"
+  },
+  {
+   "id": "AGT-11.2-1",
+   "section": "11.2",
+   "section_title": "Data Source Protocols",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The BOM reconstructor MUST interact with four data source types:"
+  },
+  {
+   "id": "AGT-11.3-1",
+   "section": "11.3",
+   "section_title": "BOM Field Categories",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Each field in the BOM MUST be classified into one of:"
+  },
+  {
+   "id": "AGT-11.5-1",
+   "section": "11.5",
+   "section_title": "Required BOM Fields",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Every Decision BOM MUST include these fields (completeness score is affected by their presence):"
+  },
+  {
+   "id": "AGT-11.6-1",
+   "section": "11.6",
+   "section_title": "Optional BOM Fields",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "Implementations SHOULD include when available:"
+  },
+  {
+   "id": "AGT-11.8-1",
+   "section": "11.8",
+   "section_title": "Reconstruction Algorithm",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The `DecisionBOMReconstructor` MUST implement a 4-phase reconstruction:"
+  },
+  {
+   "id": "AGT-11.9-1",
+   "section": "11.9",
+   "section_title": "Batch Reconstruction",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The `reconstruct_batch(decisions)` method MUST:"
+  },
+  {
+   "id": "AGT-11.9-2",
+   "section": "11.9",
+   "section_title": "Batch Reconstruction",
+   "binding": "pure",
+   "keywords": [
+    "MUST NOT"
+   ],
+   "text": "Individual failures MUST NOT prevent reconstruction of other BOMs in the batch. ---"
+  },
+  {
+   "id": "AGT-12.1-1",
+   "section": "12.1",
+   "section_title": "Purpose",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The Hypervisor Event Bus provides a centralized pub/sub mechanism for distributing observability events within the Agent Hypervisor. All hypervisor subsystems (session management, ring security, saga coordination, VFS operations) MUST publish events through this bus."
+  },
+  {
+   "id": "AGT-12.2-1",
+   "section": "12.2",
+   "section_title": "Event Types",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The event bus MUST support the following event type categories:"
+  },
+  {
+   "id": "AGT-12.4-1",
+   "section": "12.4",
+   "section_title": "Event Immutability",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Hypervisor events MUST be frozen/immutable after creation. The implementation MUST use frozen dataclasses or equivalent."
+  },
+  {
+   "id": "AGT-12.5-1",
+   "section": "12.5",
+   "section_title": "Event Bus Capacity",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The event bus MUST maintain a bounded event history."
+  },
+  {
+   "id": "AGT-12.5-2",
+   "section": "12.5",
+   "section_title": "Event Bus Capacity",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The default maximum event count MUST be 100,000."
+  },
+  {
+   "id": "AGT-12.5-3",
+   "section": "12.5",
+   "section_title": "Event Bus Capacity",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "When capacity is reached, oldest events MUST be evicted (circular buffer semantics)."
+  },
+  {
+   "id": "AGT-12.5-4",
+   "section": "12.5",
+   "section_title": "Event Bus Capacity",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Implementations MUST use thread-safe data structures (e.g., RLock + deque)."
+  },
+  {
+   "id": "AGT-12.6-1",
+   "section": "12.6",
+   "section_title": "Subscription Model",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The bus MUST support wildcard subscriptions (receive all events)."
+  },
+  {
+   "id": "AGT-12.6-2",
+   "section": "12.6",
+   "section_title": "Subscription Model",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Callbacks MUST be invoked synchronously in the publishing thread."
+  },
+  {
+   "id": "AGT-12.6-3",
+   "section": "12.6",
+   "section_title": "Subscription Model",
+   "binding": "pure",
+   "keywords": [
+    "MUST NOT"
+   ],
+   "text": "Callback exceptions MUST NOT prevent delivery to other subscribers."
+  },
+  {
+   "id": "AGT-12.6-4",
+   "section": "12.6",
+   "section_title": "Subscription Model",
+   "binding": "pure",
+   "keywords": [
+    "MUST NOT"
+   ],
+   "text": "Callbacks MUST NOT block for extended periods (best-effort guidance)."
+  },
+  {
+   "id": "AGT-12.7-1",
+   "section": "12.7",
+   "section_title": "Query Interface",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The event bus MUST support the following query methods: ---"
+  },
+  {
+   "id": "AGT-13.2-1",
+   "section": "13.2",
+   "section_title": "VFS Change Record",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Each individual file change MUST record:"
+  },
+  {
+   "id": "AGT-13.4-1",
+   "section": "13.4",
+   "section_title": "Delta Hash Computation",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The delta hash MUST be computed as:"
+  },
+  {
+   "id": "AGT-13.5-1",
+   "section": "13.5",
+   "section_title": "Chain Integrity",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Each delta MUST reference the hash of the immediately preceding delta via `parent_hash`."
+  },
+  {
+   "id": "AGT-13.5-2",
+   "section": "13.5",
+   "section_title": "Chain Integrity",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The first delta in a session MUST have `parent_hash` set to empty string."
+  },
+  {
+   "id": "AGT-13.5-3",
+   "section": "13.5",
+   "section_title": "Chain Integrity",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "`verify_chain()` MUST recompute all hashes and verify parent references."
+  },
+  {
+   "id": "AGT-13.5-4",
+   "section": "13.5",
+   "section_title": "Chain Integrity",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "`verify_chain()` MUST return `(True, None)` on success or `(False, description)` on failure."
+  },
+  {
+   "id": "AGT-13.6-1",
+   "section": "13.6",
+   "section_title": "Turn Counter",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The turn counter MUST start at 0 or 1 (implementation-defined) and increment by 1 for each `capture()` call."
+  },
+  {
+   "id": "AGT-13.6-2",
+   "section": "13.6",
+   "section_title": "Turn Counter",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The counter is session-scoped and MUST reset for each new session."
+  },
+  {
+   "id": "AGT-13.6-3",
+   "section": "13.6",
+   "section_title": "Turn Counter",
+   "binding": "pure",
+   "keywords": [
+    "MUST NOT"
+   ],
+   "text": "Implementations MUST NOT allow gaps in the turn sequence. ---"
+  },
+  {
+   "id": "AGT-14.3.2-1",
+   "section": "14.3.2",
+   "section_title": "verify(session_id, delta_engine)",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "MUST return `False` if no commitment exists for the session."
+  },
+  {
+   "id": "AGT-14.4-1",
+   "section": "14.4",
+   "section_title": "External Anchoring",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "When external anchoring succeeds, `blockchain_tx_id` MUST be set to the transaction identifier and `committed_to` MUST identify the external system."
+  },
+  {
+   "id": "AGT-14.4-2",
+   "section": "14.4",
+   "section_title": "External Anchoring",
+   "binding": "pure",
+   "keywords": [
+    "MUST NOT"
+   ],
+   "text": "External anchoring failure MUST NOT invalidate the local commitment."
+  },
+  {
+   "id": "AGT-15.3.1-1",
+   "section": "15.3.1",
+   "section_title": "POST /api/v1/audit/log",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The server MUST assign an `entry_id` and compute the `entry_hash`."
+  },
+  {
+   "id": "AGT-15.3.1-2",
+   "section": "15.3.1",
+   "section_title": "POST /api/v1/audit/log",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The server MUST chain the entry to the previous entry's hash."
+  },
+  {
+   "id": "AGT-15.3.1-3",
+   "section": "15.3.1",
+   "section_title": "POST /api/v1/audit/log",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The server MUST return 201 on successful creation."
+  },
+  {
+   "id": "AGT-15.3.1-4",
+   "section": "15.3.1",
+   "section_title": "POST /api/v1/audit/log",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The server MUST return 422 if required fields are missing."
+  },
+  {
+   "id": "AGT-15.3.2-1",
+   "section": "15.3.2",
+   "section_title": "POST /api/v1/audit/batch",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Entries MUST be processed in order."
+  },
+  {
+   "id": "AGT-15.3.2-2",
+   "section": "15.3.2",
+   "section_title": "POST /api/v1/audit/batch",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Each entry MUST be chained to the previous."
+  },
+  {
+   "id": "AGT-15.3.2-3",
+   "section": "15.3.2",
+   "section_title": "POST /api/v1/audit/batch",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "Partial failures SHOULD be reported per-entry."
+  },
+  {
+   "id": "AGT-15.4-1",
+   "section": "15.4",
+   "section_title": "Authentication and Authorization",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "The API SHOULD require authentication for all endpoints."
+  },
+  {
+   "id": "AGT-15.4-2",
+   "section": "15.4",
+   "section_title": "Authentication and Authorization",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Implementations MUST support bearer token authentication."
+  },
+  {
+   "id": "AGT-15.4-3",
+   "section": "15.4",
+   "section_title": "Authentication and Authorization",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "Write endpoints (log, batch) SHOULD require a role with audit-write permissions."
+  },
+  {
+   "id": "AGT-15.4-4",
+   "section": "15.4",
+   "section_title": "Authentication and Authorization",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "Read endpoints (query, verify, summary) SHOULD require a role with audit-read permissions."
+  },
+  {
+   "id": "AGT-15.5-1",
+   "section": "15.5",
+   "section_title": "Rate Limiting",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "Implementations SHOULD implement rate limiting on all endpoints."
+  },
+  {
+   "id": "AGT-15.5-2",
+   "section": "15.5",
+   "section_title": "Rate Limiting",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "Rate limit headers (X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset) SHOULD be included in responses."
+  },
+  {
+   "id": "AGT-15.5-3",
+   "section": "15.5",
+   "section_title": "Rate Limiting",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "When rate-limited, the server MUST return HTTP 429. ---"
+  },
+  {
+   "id": "AGT-16.1-1",
+   "section": "16.1",
+   "section_title": "Purpose",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "AGT MUST integrate with OpenTelemetry (OTel) to enable standard observability tooling, distributed tracing, and log correlation. The OTel integration provides a bridge between AGT's governance-specific audit model and the broader observability ecosystem."
+  },
+  {
+   "id": "AGT-16.2-1",
+   "section": "16.2",
+   "section_title": "OTel Logs Backend",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The OTel Logs Backend MUST:"
+  },
+  {
+   "id": "AGT-16.3-1",
+   "section": "16.3",
+   "section_title": "Attribute Namespace",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "All AGT-specific OTel attributes MUST use the `agt.*` namespace prefix:"
+  },
+  {
+   "id": "AGT-16.4-1",
+   "section": "16.4",
+   "section_title": "Event Domain and Name",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "OTel LogRecords emitted by the audit backend MUST set:"
+  },
+  {
+   "id": "AGT-16.6-1",
+   "section": "16.6",
+   "section_title": "Metadata Promotion",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Metadata keys from the audit entry MUST be promoted to OTel attributes using the pattern `agt.audit.meta.{key}`. For example, a metadata entry `{\"request_id\": \"abc\"}` MUST be emitted as attribute `agt.audit.meta.request_id = \"abc\"`."
+  },
+  {
+   "id": "AGT-16.7-1",
+   "section": "16.7",
+   "section_title": "Conditional Import",
+   "binding": "default",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The OTel backend MUST handle the absence of the `opentelemetry` package gracefully:"
+  },
+  {
+   "id": "AGT-16.7-2",
+   "section": "16.7",
+   "section_title": "Conditional Import",
+   "binding": "default",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "If `opentelemetry` is not installed, the backend MUST be a no-op."
+  },
+  {
+   "id": "AGT-16.7-3",
+   "section": "16.7",
+   "section_title": "Conditional Import",
+   "binding": "default",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "No import errors MUST propagate to calling code."
+  },
+  {
+   "id": "AGT-17.1-1",
+   "section": "17.1",
+   "section_title": "Purpose",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "AGT MUST provide structured JSON logging for all governance events. Structured logs enable machine parsing, log aggregation, and correlation with the broader audit trail."
+  },
+  {
+   "id": "AGT-17.2-1",
+   "section": "17.2",
+   "section_title": "JSON Log Format",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Each log line MUST be a valid JSON object containing at minimum:"
+  },
+  {
+   "id": "AGT-17.3-1",
+   "section": "17.3",
+   "section_title": "Governance Extension Fields",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "Governance-specific log entries SHOULD include:"
+  },
+  {
+   "id": "AGT-17.4-1",
+   "section": "17.4",
+   "section_title": "Governance Logger Methods",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "A conforming Governance Logger MUST provide methods for common governance events:"
+  },
+  {
+   "id": "AGT-17.5-1",
+   "section": "17.5",
+   "section_title": "Logger Factory",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Implementations MUST provide a `get_logger(name)` factory function."
+  },
+  {
+   "id": "AGT-17.5-2",
+   "section": "17.5",
+   "section_title": "Logger Factory",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The factory MUST return cached logger instances (same name = same instance)."
+  },
+  {
+   "id": "AGT-17.5-3",
+   "section": "17.5",
+   "section_title": "Logger Factory",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Logger creation MUST be thread-safe."
+  },
+  {
+   "id": "AGT-18.3-1",
+   "section": "18.3",
+   "section_title": "Flight Recorder Emitter",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The emitter MUST:"
+  },
+  {
+   "id": "AGT-18.5-1",
+   "section": "18.5",
+   "section_title": "Attribute Namespace",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Agent Lightning spans MUST use the `agent_os.*` attribute namespace for AGT-specific attributes."
+  },
+  {
+   "id": "AGT-19.1-1",
+   "section": "19.1",
+   "section_title": "Purpose",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The Governed Environment integrates policy enforcement with reinforcement learning training loops. Violations of governance policies during RL training MUST be tracked, penalized, and reported to enable safe agent learning."
+  },
+  {
+   "id": "AGT-19.3-1",
+   "section": "19.3",
+   "section_title": "Violation Handling",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The environment MUST record the violation with: `policy` name, `description`, `severity`, `blocked` status, `step` number, and `timestamp`."
+  },
+  {
+   "id": "AGT-19.3-2",
+   "section": "19.3",
+   "section_title": "Violation Handling",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The environment MUST apply a penalty to the reward signal."
+  },
+  {
+   "id": "AGT-19.3-3",
+   "section": "19.3",
+   "section_title": "Violation Handling",
+   "binding": "pure",
+   "keywords": [
+    "RECOMMENDED"
+   ],
+   "text": "**low**: `violation_penalty * 0.5` (RECOMMENDED)"
+  },
+  {
+   "id": "AGT-19.3-4",
+   "section": "19.3",
+   "section_title": "Violation Handling",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "If `terminate_on_critical` is True and severity is \"critical\", the episode MUST be terminated immediately."
+  },
+  {
+   "id": "AGT-19.3-5",
+   "section": "19.3",
+   "section_title": "Violation Handling",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "Blocked violations (where the action was prevented) SHOULD receive a reduced penalty compared to unblocked violations that succeeded."
+  },
+  {
+   "id": "AGT-19.4-1",
+   "section": "19.4",
+   "section_title": "Gym-Compatible Interface",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The Governed Environment MUST implement:"
+  },
+  {
+   "id": "AGT-19.5-1",
+   "section": "19.5",
+   "section_title": "Metrics Collection",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The environment MUST track and report:"
+  },
+  {
+   "id": "AGT-19.6-1",
+   "section": "19.6",
+   "section_title": "Violation Record Schema",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Each violation MUST be stored as a dictionary with: ```json { \"policy\": \"string -- name of the violated policy\", \"description\": \"string -- human-readable violation description\", \"severity\": \"string -- critical|high|medium|low\", \"blocked\": \"bool -- whether the action was prevented\", \"step\": \"int -- step number when violation occurred\", \"timestamp\": \"float -- Unix timestamp\" } ``` ---"
+  },
+  {
+   "id": "AGT-20.1-1",
+   "section": "20.1",
+   "section_title": "Purpose",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Events from different AGT components MUST be correlatable to reconstruct complete governance narratives across component boundaries. This section specifies the correlation identifiers and strategies."
+  },
+  {
+   "id": "AGT-20.3.1-1",
+   "section": "20.3.1",
+   "section_title": "Trace-Based Correlation",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "All components that create governance events SHOULD propagate the OTel trace ID."
+  },
+  {
+   "id": "AGT-20.3.1-2",
+   "section": "20.3.1",
+   "section_title": "Trace-Based Correlation",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "When a governance decision spans multiple components, all resulting events MUST share the same trace ID."
+  },
+  {
+   "id": "AGT-20.3.1-3",
+   "section": "20.3.1",
+   "section_title": "Trace-Based Correlation",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Decision BOMs MUST be reconstructable from a single trace ID."
+  },
+  {
+   "id": "AGT-20.3.2-1",
+   "section": "20.3.2",
+   "section_title": "Session-Based Correlation",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "All events within a governance session MUST carry the same `session_id`."
+  },
+  {
+   "id": "AGT-20.3.2-2",
+   "section": "20.3.2",
+   "section_title": "Session-Based Correlation",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Session IDs MUST be unique across the system."
+  },
+  {
+   "id": "AGT-20.3.2-3",
+   "section": "20.3.2",
+   "section_title": "Session-Based Correlation",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "Cross-session references SHOULD use the trace ID rather than session ID."
+  },
+  {
+   "id": "AGT-20.3.3-1",
+   "section": "20.3.3",
+   "section_title": "Agent-Based Correlation",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Agent Mesh and Hypervisor MUST use `agent_did` for cross-component agent correlation."
+  },
+  {
+   "id": "AGT-20.3.3-2",
+   "section": "20.3.3",
+   "section_title": "Agent-Based Correlation",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Agent OS and Lightning MUST use `agent_id` (local scope)."
+  },
+  {
+   "id": "AGT-20.3.3-3",
+   "section": "20.3.3",
+   "section_title": "Agent-Based Correlation",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "Implementations SHOULD maintain a mapping between `agent_id` and `agent_did`."
+  },
+  {
+   "id": "AGT-20.3.4-1",
+   "section": "20.3.4",
+   "section_title": "Causal Correlation",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The Hypervisor event bus MUST support causal tracing via `causal_trace_id` and `parent_event_id`."
+  },
+  {
+   "id": "AGT-20.3.4-2",
+   "section": "20.3.4",
+   "section_title": "Causal Correlation",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Events that directly cause other events MUST populate `parent_event_id`."
+  },
+  {
+   "id": "AGT-20.3.4-3",
+   "section": "20.3.4",
+   "section_title": "Causal Correlation",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Events that share a causal chain MUST share the same `causal_trace_id`."
+  },
+  {
+   "id": "AGT-20.4-1",
+   "section": "20.4",
+   "section_title": "CloudEvents Mapping",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Agent Mesh audit entries MUST be exportable as CloudEvents (specversion 1.0) with: #### CloudEvents Type Mapping [Default Implementation] #### CloudEvents Extensions [Pure Specification] ---"
+  },
+  {
+   "id": "AGT-21.1-1",
+   "section": "21.1",
+   "section_title": "Audit System Security Properties",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The AGT audit system MUST provide:"
+  },
+  {
+   "id": "AGT-21.1-2",
+   "section": "21.1",
+   "section_title": "Audit System Security Properties",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "**Tamper Evidence** -- Any modification to historical audit entries MUST be detectable through hash chain verification."
+  },
+  {
+   "id": "AGT-21.1-3",
+   "section": "21.1",
+   "section_title": "Audit System Security Properties",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "**Non-Repudiation** -- Audit entries MUST cryptographically bind to agent identities."
+  },
+  {
+   "id": "AGT-21.1-4",
+   "section": "21.1",
+   "section_title": "Audit System Security Properties",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "**Completeness** -- All governance-relevant actions MUST be audited."
+  },
+  {
+   "id": "AGT-21.1-5",
+   "section": "21.1",
+   "section_title": "Audit System Security Properties",
+   "binding": "pure",
+   "keywords": [
+    "MUST NOT"
+   ],
+   "text": "**Availability** -- Audit capture MUST NOT be bypassable by governed agents."
+  },
+  {
+   "id": "AGT-21.1-6",
+   "section": "21.1",
+   "section_title": "Audit System Security Properties",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "**Confidentiality** -- Audit data MUST be protected against unauthorized access."
+  },
+  {
+   "id": "AGT-21.2.4-1",
+   "section": "21.2.4",
+   "section_title": "Timing Attacks on Verification",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Hash verification MUST use timing-safe comparison (`hmac.compare_digest`)."
+  },
+  {
+   "id": "AGT-21.2.4-2",
+   "section": "21.2.4",
+   "section_title": "Timing Attacks on Verification",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "All hash comparisons in the Merkle chain MUST be constant-time."
+  },
+  {
+   "id": "AGT-21.3-1",
+   "section": "21.3",
+   "section_title": "Cryptographic Requirements",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "All hash computations MUST use SHA-256."
+  },
+  {
+   "id": "AGT-21.3-2",
+   "section": "21.3",
+   "section_title": "Cryptographic Requirements",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "All hash comparisons MUST be timing-safe."
+  },
+  {
+   "id": "AGT-21.3-3",
+   "section": "21.3",
+   "section_title": "Cryptographic Requirements",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "JSON canonicalization for hashing MUST use sorted keys with no extra whitespace."
+  },
+  {
+   "id": "AGT-21.3-4",
+   "section": "21.3",
+   "section_title": "Cryptographic Requirements",
+   "binding": "pure",
+   "keywords": [
+    "MUST NOT"
+   ],
+   "text": "Implementations MUST NOT use MD5, SHA-1, or other deprecated hash algorithms for audit integrity purposes."
+  },
+  {
+   "id": "AGT-21.4-1",
+   "section": "21.4",
+   "section_title": "Access Control",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Audit files on disk MUST have restrictive permissions (POSIX: `0o600`)."
+  },
+  {
+   "id": "AGT-21.4-2",
+   "section": "21.4",
+   "section_title": "Access Control",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Audit API endpoints MUST require authentication (Section 15.4)."
+  },
+  {
+   "id": "AGT-21.4-3",
+   "section": "21.4",
+   "section_title": "Access Control",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Write access to audit data MUST be limited to the audit subsystem itself."
+  },
+  {
+   "id": "AGT-21.4-4",
+   "section": "21.4",
+   "section_title": "Access Control",
+   "binding": "pure",
+   "keywords": [
+    "MUST NOT"
+   ],
+   "text": "Governed agents MUST NOT have direct write access to audit storage."
+  },
+  {
+   "id": "AGT-21.5-1",
+   "section": "21.5",
+   "section_title": "Data Protection",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "Implementations SHOULD support field-level encryption for sensitive metadata."
+  },
+  {
+   "id": "AGT-21.5-2",
+   "section": "21.5",
+   "section_title": "Data Protection",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Retention policies (Section 15.2) MUST be enforced automatically."
+  },
+  {
+   "id": "AGT-21.5-3",
+   "section": "21.5",
+   "section_title": "Data Protection",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Data purging MUST maintain chain integrity (e.g., by retaining hashes even when content is purged). ---"
+  },
+  {
+   "id": "AGT-22.1.1-1",
+   "section": "22.1.1",
+   "section_title": "Embedded (Single-Process)",
+   "binding": "pure",
+   "keywords": [
+    "RECOMMENDED"
+   ],
+   "text": "RECOMMENDED for development and testing."
+  },
+  {
+   "id": "AGT-22.1.2-1",
+   "section": "22.1.2",
+   "section_title": "Sidecar",
+   "binding": "pure",
+   "keywords": [
+    "RECOMMENDED"
+   ],
+   "text": "RECOMMENDED for container-based deployments."
+  },
+  {
+   "id": "AGT-22.1.3-1",
+   "section": "22.1.3",
+   "section_title": "Centralized",
+   "binding": "pure",
+   "keywords": [
+    "RECOMMENDED"
+   ],
+   "text": "RECOMMENDED for production multi-agent deployments."
+  },
+  {
+   "id": "AGT-22.2-1",
+   "section": "22.2",
+   "section_title": "Storage Backends",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Implementations MUST support at least one persistent storage backend. The following backends are defined:"
+  },
+  {
+   "id": "AGT-22.3-1",
+   "section": "22.3",
+   "section_title": "Retention Management",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Implementations MUST support configurable retention periods."
+  },
+  {
+   "id": "AGT-22.3-2",
+   "section": "22.3",
+   "section_title": "Retention Management",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The default retention period MUST be 90 days."
+  },
+  {
+   "id": "AGT-22.3-3",
+   "section": "22.3",
+   "section_title": "Retention Management",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Expired entries MUST be purged automatically."
+  },
+  {
+   "id": "AGT-22.3-4",
+   "section": "22.3",
+   "section_title": "Retention Management",
+   "binding": "pure",
+   "keywords": [
+    "MUST NOT"
+   ],
+   "text": "Purging MUST NOT break hash chain integrity (retain chain hashes)."
+  },
+  {
+   "id": "AGT-22.3-5",
+   "section": "22.3",
+   "section_title": "Retention Management",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "Implementations SHOULD support archival to cold storage before purging."
+  },
+  {
+   "id": "AGT-22.4-1",
+   "section": "22.4",
+   "section_title": "Monitoring",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Operators MUST be able to monitor:"
+  },
+  {
+   "id": "AGT-22.5-1",
+   "section": "22.5",
+   "section_title": "High Availability",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "The audit collector SHOULD support horizontal scaling behind a load balancer."
+  },
+  {
+   "id": "AGT-22.5-2",
+   "section": "22.5",
+   "section_title": "High Availability",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Multiple collector instances MUST coordinate to maintain a single, consistent hash chain (implementation-defined coordination mechanism)."
+  },
+  {
+   "id": "AGT-22.5-3",
+   "section": "22.5",
+   "section_title": "High Availability",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "Implementations SHOULD support write-ahead logging or equivalent durability mechanisms."
+  },
+  {
+   "id": "AGT-22.5-4",
+   "section": "22.5",
+   "section_title": "High Availability",
+   "binding": "pure",
+   "keywords": [
+    "MUST NOT"
+   ],
+   "text": "Audit capture MUST NOT be a single point of failure for the governance system."
+  },
+  {
+   "id": "AGT-22.6-1",
+   "section": "22.6",
+   "section_title": "Performance Requirements",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Audit entry creation MUST complete in under 1 millisecond (excluding backend I/O)."
+  },
+  {
+   "id": "AGT-22.6-2",
+   "section": "22.6",
+   "section_title": "Performance Requirements",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "The event processor MUST handle at least 10,000 events per second throughput."
+  },
+  {
+   "id": "AGT-22.6-3",
+   "section": "22.6",
+   "section_title": "Performance Requirements",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Hash computation MUST complete in under 100 microseconds per entry."
+  },
+  {
+   "id": "AGT-22.6-4",
+   "section": "22.6",
+   "section_title": "Performance Requirements",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "API response times for single-entry log SHOULD be under 50 milliseconds (p99)."
+  },
+  {
+   "id": "AGT-22.7-1",
+   "section": "22.7",
+   "section_title": "Disaster Recovery",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "Implementations SHOULD support audit data backup and restore."
+  },
+  {
+   "id": "AGT-22.7-2",
+   "section": "22.7",
+   "section_title": "Disaster Recovery",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Chain verification MUST succeed after restore from backup."
+  },
+  {
+   "id": "AGT-23.1.1-1",
+   "section": "23.1.1",
+   "section_title": "Level 1 -- Basic Audit",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "An implementation at Level 1 MUST:"
+  },
+  {
+   "id": "AGT-23.1.2-1",
+   "section": "23.1.2",
+   "section_title": "Level 2 -- Governance Events",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "An implementation at Level 2 MUST satisfy Level 1 AND:"
+  },
+  {
+   "id": "AGT-23.1.3-1",
+   "section": "23.1.3",
+   "section_title": "Level 3 -- Full Compliance",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "An implementation at Level 3 MUST satisfy Level 2 AND:"
+  },
+  {
+   "id": "AGT-23.2-1",
+   "section": "23.2",
+   "section_title": "Conformance Declaration",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Implementations claiming conformance MUST:"
+  },
+  {
+   "id": "AGT-23.3-1",
+   "section": "23.3",
+   "section_title": "Extension Guidelines",
+   "binding": "pure",
+   "keywords": [
+    "MUST NOT"
+   ],
+   "text": "Extensions MUST NOT alter the semantics of existing fields or interfaces."
+  },
+  {
+   "id": "AGT-23.3-2",
+   "section": "23.3",
+   "section_title": "Extension Guidelines",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Extension event kinds MUST use a vendor-specific prefix (e.g., `VENDOR_CUSTOM_EVENT`)."
+  },
+  {
+   "id": "AGT-23.3-3",
+   "section": "23.3",
+   "section_title": "Extension Guidelines",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Extension attributes MUST use a vendor-specific namespace (e.g., `vendor.custom.*`)."
+  },
+  {
+   "id": "AGT-23.3-4",
+   "section": "23.3",
+   "section_title": "Extension Guidelines",
+   "binding": "pure",
+   "keywords": [
+    "SHOULD"
+   ],
+   "text": "Extensions SHOULD be documented in the implementation's conformance declaration. ---"
+  },
+  {
+   "id": "AGT-24-1",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Agent identities MUST be verified before granting access"
+  },
+  {
+   "id": "AGT-24-2",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Access grants MUST be logged with full context"
+  },
+  {
+   "id": "AGT-24-3",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Principle of least privilege MUST be enforced"
+  },
+  {
+   "id": "AGT-24-4",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "All governance decisions MUST be logged"
+  },
+  {
+   "id": "AGT-24-5",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Anomalies MUST be detected and reported"
+  },
+  {
+   "id": "AGT-24-6",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Audit trails MUST be tamper-evident"
+  },
+  {
+   "id": "AGT-24-7",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Unique agent identification MUST be maintained"
+  },
+  {
+   "id": "AGT-24-8",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Emergency access procedures MUST be documented"
+  },
+  {
+   "id": "AGT-24-9",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Hardware, software, and procedural mechanisms MUST record access to ePHI"
+  },
+  {
+   "id": "AGT-24-10",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Audit logs MUST be retained per policy"
+  },
+  {
+   "id": "AGT-24-11",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Audit logs MUST be reviewable"
+  },
+  {
+   "id": "AGT-24-12",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Risk management system MUST be established and maintained"
+  },
+  {
+   "id": "AGT-24-13",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Risks MUST be identified and analyzed"
+  },
+  {
+   "id": "AGT-24-14",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Appropriate risk mitigation measures MUST be adopted"
+  },
+  {
+   "id": "AGT-24-15",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "AI systems MUST be designed for sufficient transparency"
+  },
+  {
+   "id": "AGT-24-16",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Users MUST be informed of AI system capabilities and limitations"
+  },
+  {
+   "id": "AGT-24-17",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Decision-making processes MUST be explainable"
+  },
+  {
+   "id": "AGT-24-18",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Data MUST be processed lawfully, fairly, and transparently"
+  },
+  {
+   "id": "AGT-24-19",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Data MUST be collected for specified, explicit, and legitimate purposes"
+  },
+  {
+   "id": "AGT-24-20",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Data MUST be adequate, relevant, and limited to what is necessary"
+  },
+  {
+   "id": "AGT-24-21",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Data subjects MUST have the right not to be subject to automated decisions"
+  },
+  {
+   "id": "AGT-24-22",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Meaningful information about decision logic MUST be provided"
+  },
+  {
+   "id": "AGT-24-23",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Safeguards MUST include the right to human intervention"
+  },
+  {
+   "id": "AGT-24-24",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "Evidence Types: decision_explanation, human_override_log, consent_record ### Appendix D: Violation Category Reference #### D.1 Agent OS Violation Categories ### Appendix E: Configuration Reference #### E.1 Environment Variables #### E.2 Default Constants #### E.3 OTel Attribute Reference #### E.4 Agent SRE Event Names #### E.5 SLO Status Codes ### Appendix F: Agent SRE Dual Emission Pattern #### F"
+  },
+  {
+   "id": "AGT-24-25",
+   "section": "24",
+   "section_title": "Appendices",
+   "binding": "pure",
+   "keywords": [
+    "MUST"
+   ],
+   "text": "**Current Span Events** -- Emitted as events on the currently active OTel span. This channel provides trace-correlated event data for distributed tracing backends. Both channels MUST receive the same event data. Neither channel is a substitute for the other -- they serve different consumption patterns. #### F.2 EventLogger Methods [Default Implementation] ---"
+  }
+ ]
+}
