@@ -606,9 +606,11 @@ benchmarked (BKZ/RHF, ML-KEM/ML-DSA latency, Jones complexity), DOI'd.
 
 ### 5.3 Spacetime
 Constitutional topological gravity suite: four validated campaigns showing
-knot density couples to the metric (5 ppm curvature, 45 ppm dilation at
-10× density) while mass alone does not. Topology exact everywhere
-(|Lk| = 0.9947 ± 6e-15). → `docs/SPACETIME.md`, `spacetime/`
+knot density couples to the metric (simulated: 5 ppm curvature, 45 ppm
+dilation at 10× density) while mass alone does not. Topology exact
+everywhere (|Lk| = 0.9947 ± 6e-15). These are simulation results from a
+constructed metric, not measurements of the world; the label travels with
+the numbers. → `docs/SPACETIME.md`, `spacetime/`
 
 ### 5.4 Research Layer
 Oxford battery continuum (Helix 300 Hz / 4-phase Master Reset vs standard

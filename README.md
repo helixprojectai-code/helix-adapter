@@ -9,6 +9,11 @@ generating model was not recorded per file. Last edited 2026-12-03.*
 receipts (tamper-evident within a chain, not against a rewrite of the chain), and Cedar policy gating around any
 OpenAI-compatible backend.
 
+The specification behind this adapter is deposited at Zenodo: [10.5281/zenodo.21270562](https://doi.org/10.5281/zenodo.21270562)
+— *Helix-TTD: Distributed Cognitive Upload Framework, Technical Architecture & Evidence-by-Design Specification
+v1.7.4*, deposited 2026-07-09. That record states the specification; it is not this package's current release,
+which is the 2.0 line described below.
+
 > **Version note.** This page describes the 2.0 line. For what `pip install helix-adapter` actually gives
 > you, run `pip index versions helix-adapter` — the first line is what you have. For the newest behaviour
 > ahead of an install, use a clone: `pip install -e .`
