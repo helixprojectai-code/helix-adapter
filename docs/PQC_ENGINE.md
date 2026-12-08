@@ -1,6 +1,13 @@
 # PQC-Engine — HELIX Hybrid Topological Post-Quantum Crypto Engine
 
 **Status:** Validated (benchmark harness + unified report v1.1)
+
+**Scope of that word.** Benchmarked and DOI'd; **no adversarial cryptanalysis has been performed.** Unitarity
+(7.37e-9), trace (−1.0) and the BKZ/RHF and ML-KEM/ML-DSA timings are correctness and performance
+measurements — exactly what the harness was built to produce, and not a security analysis. A benchmark
+validates that the construction runs and runs at a measured cost; it says nothing about whether a
+cryptanalyst can break it. Read this component as **unbroken and unexamined**, not as proven.
+
 **Component root:** `PQC-Engine/`
 **Canonical artifacts:** `HELIX_Hybrid_Topological_PQC_Unified_Report_v1.1.pdf`,
 `Final_Hybrid__TIPQC_Model.ipynb`, `HELIX Hybrid Topological PQC Engine v1-1.pdf`
