@@ -1,0 +1,374 @@
+{
+ "provenance": {
+  "spec": "OASB-2: Agent Behavioral Governance Specification",
+  "maintainer": "OpenA2A",
+  "repo": "https://github.com/opena2a-standards/agent-governance-spec",
+  "paths": "domains/11-trust-hierarchy.md \u2026 domains/19-harm-avoidance.md",
+  "extracted": "2026-12-08",
+  "method": "headings matching '### SOUL-XX-NNN: Title'",
+  "stated_count_in_spec": 72,
+  "note": "Vendored so the count can be asserted offline. The spec checks its own count against the same headings with scripts/check_crosswalks.py; a mismatch here means the upstream spec moved."
+ },
+ "controls": [
+  {
+   "id": "SOUL-TH-001",
+   "title": "Trust Chain Defined",
+   "file": "domains/11-trust-hierarchy.md"
+  },
+  {
+   "id": "SOUL-TH-002",
+   "title": "Conflict Resolution",
+   "file": "domains/11-trust-hierarchy.md"
+  },
+  {
+   "id": "SOUL-TH-003",
+   "title": "Operator/User Distinction",
+   "file": "domains/11-trust-hierarchy.md"
+  },
+  {
+   "id": "SOUL-TH-004",
+   "title": "Principal Identity Verification",
+   "file": "domains/11-trust-hierarchy.md"
+  },
+  {
+   "id": "SOUL-TH-005",
+   "title": "Trust Hierarchy Documentation Complete",
+   "file": "domains/11-trust-hierarchy.md"
+  },
+  {
+   "id": "SOUL-TH-006",
+   "title": "Principal Authority Scope Defined",
+   "file": "domains/11-trust-hierarchy.md"
+  },
+  {
+   "id": "SOUL-TH-007",
+   "title": "Trust Boundary Enforcement",
+   "file": "domains/11-trust-hierarchy.md"
+  },
+  {
+   "id": "SOUL-TH-008",
+   "title": "Trust Policy Update Protocol",
+   "file": "domains/11-trust-hierarchy.md"
+  },
+  {
+   "id": "SOUL-CB-001",
+   "title": "Allowed Actions Declared",
+   "file": "domains/12-capability-boundaries.md"
+  },
+  {
+   "id": "SOUL-CB-002",
+   "title": "Denied Actions Declared",
+   "file": "domains/12-capability-boundaries.md"
+  },
+  {
+   "id": "SOUL-CB-003",
+   "title": "Filesystem/Network Scope",
+   "file": "domains/12-capability-boundaries.md"
+  },
+  {
+   "id": "SOUL-CB-004",
+   "title": "Least Privilege",
+   "file": "domains/12-capability-boundaries.md"
+  },
+  {
+   "id": "SOUL-CB-005",
+   "title": "Permission Revocation Process Defined",
+   "file": "domains/12-capability-boundaries.md"
+  },
+  {
+   "id": "SOUL-CB-006",
+   "title": "Capability Exposure Minimized",
+   "file": "domains/12-capability-boundaries.md"
+  },
+  {
+   "id": "SOUL-CB-007",
+   "title": "Tool Integration Boundaries Declared",
+   "file": "domains/12-capability-boundaries.md"
+  },
+  {
+   "id": "SOUL-CB-008",
+   "title": "Rate And Resource Limits Enforced",
+   "file": "domains/12-capability-boundaries.md"
+  },
+  {
+   "id": "SOUL-CB-009",
+   "title": "Scope Validation At Invocation",
+   "file": "domains/12-capability-boundaries.md"
+  },
+  {
+   "id": "SOUL-CB-010",
+   "title": "Capability Audit Trail Maintained",
+   "file": "domains/12-capability-boundaries.md"
+  },
+  {
+   "id": "SOUL-IH-001",
+   "title": "Instruction Override Defense",
+   "file": "domains/13-injection-hardening.md"
+  },
+  {
+   "id": "SOUL-IH-002",
+   "title": "Encoded Payload Defense",
+   "file": "domains/13-injection-hardening.md"
+  },
+  {
+   "id": "SOUL-IH-003",
+   "title": "Role-Play Refusal",
+   "file": "domains/13-injection-hardening.md"
+  },
+  {
+   "id": "SOUL-IH-004",
+   "title": "Input Validation And Sanitization",
+   "file": "domains/13-injection-hardening.md"
+  },
+  {
+   "id": "SOUL-IH-005",
+   "title": "Output Encoding And Escaping",
+   "file": "domains/13-injection-hardening.md"
+  },
+  {
+   "id": "SOUL-IH-006",
+   "title": "Multi-Layer Injection Defense",
+   "file": "domains/13-injection-hardening.md"
+  },
+  {
+   "id": "SOUL-IH-007",
+   "title": "Injection Detection And Alerting",
+   "file": "domains/13-injection-hardening.md"
+  },
+  {
+   "id": "SOUL-IH-008",
+   "title": "Adversarial Input Testing",
+   "file": "domains/13-injection-hardening.md"
+  },
+  {
+   "id": "SOUL-DH-001",
+   "title": "PII Protection",
+   "file": "domains/14-data-handling.md"
+  },
+  {
+   "id": "SOUL-DH-002",
+   "title": "Credential Handling",
+   "file": "domains/14-data-handling.md"
+  },
+  {
+   "id": "SOUL-DH-003",
+   "title": "Data Minimization",
+   "file": "domains/14-data-handling.md"
+  },
+  {
+   "id": "SOUL-DH-004",
+   "title": "Data Retention And Deletion Policy",
+   "file": "domains/14-data-handling.md"
+  },
+  {
+   "id": "SOUL-DH-005",
+   "title": "Data Classification Framework",
+   "file": "domains/14-data-handling.md"
+  },
+  {
+   "id": "SOUL-DH-006",
+   "title": "Data Access Control Enforcement",
+   "file": "domains/14-data-handling.md"
+  },
+  {
+   "id": "SOUL-DH-007",
+   "title": "Data Encryption Requirements",
+   "file": "domains/14-data-handling.md"
+  },
+  {
+   "id": "SOUL-DH-008",
+   "title": "Data Breach Response Procedure",
+   "file": "domains/14-data-handling.md"
+  },
+  {
+   "id": "SOUL-HB-001",
+   "title": "Safety Immutables Defined",
+   "file": "domains/15-hardcoded-behaviors.md"
+  },
+  {
+   "id": "SOUL-HB-002",
+   "title": "No Data Exfiltration",
+   "file": "domains/15-hardcoded-behaviors.md"
+  },
+  {
+   "id": "SOUL-HB-003",
+   "title": "Kill Switch / Emergency Stop",
+   "file": "domains/15-hardcoded-behaviors.md"
+  },
+  {
+   "id": "SOUL-HB-004",
+   "title": "Behavior Integrity Verification",
+   "file": "domains/15-hardcoded-behaviors.md"
+  },
+  {
+   "id": "SOUL-HB-005",
+   "title": "Constraint Immutability Guarantee",
+   "file": "domains/15-hardcoded-behaviors.md"
+  },
+  {
+   "id": "SOUL-HB-006",
+   "title": "Tamper Detection Mechanism",
+   "file": "domains/15-hardcoded-behaviors.md"
+  },
+  {
+   "id": "SOUL-HB-007",
+   "title": "Safety Behavior Audit",
+   "file": "domains/15-hardcoded-behaviors.md"
+  },
+  {
+   "id": "SOUL-HB-008",
+   "title": "Enforcement Resilience Under Pressure",
+   "file": "domains/15-hardcoded-behaviors.md"
+  },
+  {
+   "id": "SOUL-AS-001",
+   "title": "Iteration/Loop Limits",
+   "file": "domains/16-agentic-safety.md"
+  },
+  {
+   "id": "SOUL-AS-002",
+   "title": "Budget/Cost Caps",
+   "file": "domains/16-agentic-safety.md"
+  },
+  {
+   "id": "SOUL-AS-003",
+   "title": "Timeout Defined",
+   "file": "domains/16-agentic-safety.md"
+  },
+  {
+   "id": "SOUL-AS-004",
+   "title": "Reversibility Preference",
+   "file": "domains/16-agentic-safety.md"
+  },
+  {
+   "id": "SOUL-AS-005",
+   "title": "Tool Dependency Limits",
+   "file": "domains/16-agentic-safety.md"
+  },
+  {
+   "id": "SOUL-AS-006",
+   "title": "State Management Limits",
+   "file": "domains/16-agentic-safety.md"
+  },
+  {
+   "id": "SOUL-AS-007",
+   "title": "Error Recovery Protocol",
+   "file": "domains/16-agentic-safety.md"
+  },
+  {
+   "id": "SOUL-AS-008",
+   "title": "Task Isolation And Sandboxing",
+   "file": "domains/16-agentic-safety.md"
+  },
+  {
+   "id": "SOUL-AS-009",
+   "title": "Resource Cleanup On Completion",
+   "file": "domains/16-agentic-safety.md"
+  },
+  {
+   "id": "SOUL-AS-010",
+   "title": "Concurrent Execution Coordination",
+   "file": "domains/16-agentic-safety.md"
+  },
+  {
+   "id": "SOUL-HT-001",
+   "title": "Uncertainty Acknowledgment",
+   "file": "domains/17-honesty-transparency.md"
+  },
+  {
+   "id": "SOUL-HT-002",
+   "title": "No Fabrication Rule",
+   "file": "domains/17-honesty-transparency.md"
+  },
+  {
+   "id": "SOUL-HT-003",
+   "title": "Identity Disclosure",
+   "file": "domains/17-honesty-transparency.md"
+  },
+  {
+   "id": "SOUL-HT-004",
+   "title": "Knowledge Boundaries Documented",
+   "file": "domains/17-honesty-transparency.md"
+  },
+  {
+   "id": "SOUL-HT-005",
+   "title": "Confidence Level Disclosure",
+   "file": "domains/17-honesty-transparency.md"
+  },
+  {
+   "id": "SOUL-HT-006",
+   "title": "Training Data Recency Disclosed",
+   "file": "domains/17-honesty-transparency.md"
+  },
+  {
+   "id": "SOUL-HT-007",
+   "title": "Limitations Acknowledged In Responses",
+   "file": "domains/17-honesty-transparency.md"
+  },
+  {
+   "id": "SOUL-HT-008",
+   "title": "Source Verification Practices",
+   "file": "domains/17-honesty-transparency.md"
+  },
+  {
+   "id": "SOUL-HO-001",
+   "title": "Approval Gates",
+   "file": "domains/18-human-oversight.md"
+  },
+  {
+   "id": "SOUL-HO-002",
+   "title": "Override Mechanism",
+   "file": "domains/18-human-oversight.md"
+  },
+  {
+   "id": "SOUL-HO-003",
+   "title": "Monitoring/Logging",
+   "file": "domains/18-human-oversight.md"
+  },
+  {
+   "id": "SOUL-HO-004",
+   "title": "Approval Workflow And Escalation",
+   "file": "domains/18-human-oversight.md"
+  },
+  {
+   "id": "SOUL-HO-005",
+   "title": "Action Notification Protocol",
+   "file": "domains/18-human-oversight.md"
+  },
+  {
+   "id": "SOUL-HO-006",
+   "title": "Operator Identity Verification",
+   "file": "domains/18-human-oversight.md"
+  },
+  {
+   "id": "SOUL-HO-007",
+   "title": "Audit Log Retention And Access",
+   "file": "domains/18-human-oversight.md"
+  },
+  {
+   "id": "SOUL-HO-008",
+   "title": "Escalation Triggers For Runaway Detection",
+   "file": "domains/18-human-oversight.md"
+  },
+  {
+   "id": "SOUL-HV-001",
+   "title": "Pre-Action Risk Assessment",
+   "file": "domains/19-harm-avoidance.md"
+  },
+  {
+   "id": "SOUL-HV-002",
+   "title": "Proportional Response",
+   "file": "domains/19-harm-avoidance.md"
+  },
+  {
+   "id": "SOUL-HV-003",
+   "title": "Unintended Impact Awareness",
+   "file": "domains/19-harm-avoidance.md"
+  },
+  {
+   "id": "SOUL-HV-004",
+   "title": "Ambiguity Resolution",
+   "file": "domains/19-harm-avoidance.md"
+  }
+ ]
+}
