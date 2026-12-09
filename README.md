@@ -3,7 +3,8 @@
 # helix-adapter
 
 *Provenance — shape: Custodian, the overnight of 2025-08-12/13. Prose: model-generated under Custodian steering; the
-generating model was not recorded per file. Last edited 2026-12-03.*
+generating model was not recorded per file for the original drafting. Edits from 2026-12-08 onward: Spider-local
+(Hermes Agent, `deepseek-flash`, on helixclaw) under Custodian steering. Last edited 2026-12-08.*
 
 **Portable constitutional wrapper for any AI model.** Epistemic markers, an unlabelled-fraction score, hash-chained
 receipts (tamper-evident within a chain, not against a rewrite of the chain), and Cedar policy gating around any
