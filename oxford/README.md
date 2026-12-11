@@ -1,5 +1,17 @@
 # Oxford Battery Hamiltonian — Job Package
 
+> **Status, 2026-12-11: the simulation result is withdrawn; see `AUDIT_2026-12-11.md`.**
+> The reset operator applies `risk *= 0.05` and a 30% pull toward the spatial mean on **333
+> consecutive steps per envelope**, so the reported suppression and the vanished concentration
+> gradient are operator arithmetic, not physical effects — a random-schedule arm reproduces them
+> exactly (`control_random_phase.py`). The diffusion sweep varies a parameter the grid cannot
+> resolve (0.03% response across 100x in D). The deposited probe also cannot reproduce the
+> deposited summary: different site count, horizon, C-rate and D list, and the script that
+> produced the summary is not in the deposit.
+>
+> What stands: the **experimental protocol** (half-cell, 500 cycles, SEM, operando Raman) with its
+> five criteria, and the negative result about what this class of simulation can show.
+
 **Target node:** Azure `Standard_E16ads_v7` (16 vCPU AMD EPYC, 128 GiB)  
 **Also runs on:** any Linux box with Python 3.10+ / numpy / scipy
 
@@ -18,24 +30,30 @@ Previous short-horizon probes (5–12 s) proved:
 
 Those runs were **reaction-limited**. This package gives diffusion time to speak.
 
-## Layout
+## Layout — as shipped, which is not what this section used to claim
+
+The earlier listing indexed `src/*.py`, `scripts/` and `results/`. None of those paths exist here.
+What the deposit actually contains:
 
 ```
-oxford_battery_job/
-├── README.md
-├── src/
-│   ├── oxford_battery_1d_continuum.py   # core stepper
-│   ├── oxford_long_horizon_matrix.py    # main long-horizon matrix
-│   ├── oxford_battery_crate_sweep.py    # earlier C-rate sweep
-│   ├── oxford_battery_D_sweep.py        # short D sweep
-│   └── oxford_battery_bv_vs_helix.py    # lumped BV probe
-├── scripts/
-│   └── run_matrix.sh
-└── results/                             # created on first run
-    ├── long_horizon_summary.csv
-    ├── profiles/
-    └── timeseries/
+oxford/
+├── helix_battery_diffusion_probe.py     # the only simulation code in the deposit
+├── oxford_battery_whitepaper_figures.py # figure generation
+├── README.md                            # this file
+├── long_horizon_summary.csv             # the reported table (NOT produced by the probe above)
+├── D*_C*_{helix,std}_T*_profile.csv     # per-run profiles, 20 files
+├── D*_C*_{helix,std}_T*_ts.csv          # two time series
+├── oxford_battery_hamiltonian_whitepaper_v1_DOI.pdf
+├── oxford_battery_experimental_protocol.pdf
+├── oxford_battery_figure_01_complete.png
+├── run_20260731_122803.log, run_20260731_132815.log
+├── run_matrix.sh                        # references run_matrix.py, which is absent
+├── AUDIT_2026-12-11.md                  # the audit of the above
+└── control_random_phase.py              # schedule ablation: prime-indexed vs random reset
 ```
+
+`helix_battery_diffusion_probe.py` runs at 50 sites over 400 s at 4C; `long_horizon_summary.csv`
+reports 51 sites over 3600 s at 3C and 5C. The summary's producing script is not in the deposit.
 
 ## Quick start on the E16ads_v7
 
