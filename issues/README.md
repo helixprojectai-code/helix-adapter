@@ -18,6 +18,8 @@ register any confirmatory run *before* it runs; then annotate rather than rewrit
 
 | **CURL curl** — `10.5281/zenodo.19467359` | `helixprojectai-code/HELIX-CURL-curl` | [`curl-curl/AUDIT_2026-12-11.md`](curl-curl/AUDIT_2026-12-11.md) | braid numbers **true but definitional**; benchmark **reproduces exactly**; three-body claim **unsupported**; **live credential in public history** |
 
+| **The Gate and the Corridor** — `10.5281/zenodo.23538232` | `helixprojectai-core` deposit | [`gate-and-corridor/AUDIT_2026-12-11.md`](gate-and-corridor/AUDIT_2026-12-11.md) | core null-model finding **holds**; 9 of 10 cited records absent from the deposit; abstract overstates its own record |
+
 ## Oxford Battery — summary
 
 The reset operator applies `risk *= 0.05` and a 30% pull toward the spatial mean on **333
