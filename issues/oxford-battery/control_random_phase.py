@@ -34,7 +34,11 @@ import tempfile
 import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PROBE = os.path.join(HERE, "helix_battery_diffusion_probe.py")
+# The artefact under audit lives in the repo's oxford/ directory; the control reads it from
+# there rather than keeping a second copy, so the code under test stays the deposited bytes.
+PROBE = os.path.join(
+    os.path.dirname(os.path.dirname(HERE)), "oxford", "helix_battery_diffusion_probe.py"
+)
 
 # (find, replace) — asserted to apply exactly once each
 PATCHES = [

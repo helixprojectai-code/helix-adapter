@@ -1,0 +1,43 @@
+# Issue register — audited artefacts
+
+One entry per published artefact that has been audited, with where the artefact lives, the claim
+that was withdrawn, what survives, and what would settle it. The audits are additive: no published
+text is rewritten and no deposit is deleted, because a DOI that has been minted resolves forever and
+the version chain is the evidence that the correction happened.
+
+The method is `claim-to-confirmation-discipline`: audit the shipped code for literals, stubs and
+answer leaks; establish the trivial floor before quoting any accuracy; find the structural ceiling;
+register any confirmatory run *before* it runs; then annotate rather than rewrite.
+
+| artefact | where it lives | audit | status |
+|---|---|---|---|
+| **Oxford Battery Hamiltonian** — `10.5281/zenodo.21730014` | `oxford/` | [`oxford-battery/AUDIT_2026-12-11.md`](oxford-battery/AUDIT_2026-12-11.md) | simulation result **withdrawn**; protocol stands |
+| ARC Vault Cracked — `10.5281/zenodo.20035802` | `helixprojectai-code/ARC_VAULT_CRACKED` (repo), `lattice/ARC_VAULT_CRACKED_STAGING` | see that repo's `STATUS.md` / `PREREG.md` | 100% claim **withdrawn**; kernel verified; 49.27% vs 53.76% floor |
+
+## Oxford Battery — summary
+
+The reset operator applies `risk *= 0.05` and a 30% pull toward the spatial mean on **333
+consecutive steps per 26.67 ms envelope**, so risk is multiplied by `0.05^333` (underflows float64
+to exactly 0.0) and gradients by `0.7^333` per envelope. The "5–6 orders of magnitude suppression"
+and "Δc/c_max < 1e-6" are therefore operator arithmetic, and a random-schedule arm reproduces both
+exactly (`control_random_phase.py`, run it from this directory).
+
+Also found: the diffusion sweep varies a parameter the discretisation cannot resolve (0.03% response
+across 100× in D; diffusion length 1.5% of one cell over the regrowth window); the standard and
+helix arms differ in drive, charge and operator simultaneously; and the deposited probe cannot
+reproduce the deposited summary — different site count, horizon, C-rate and D list, with the
+producing script absent from the deposit.
+
+**What survives:** the falsifiable experimental protocol (half-cell, 500 cycles, SEM, operando
+Raman, five criteria) and a reusable negative result — any 300 Hz reset that damps a risk proxy by
+0.05 per step and homogenises by 30% will report "orders of magnitude" regardless of schedule.
+
+## Adding an entry
+
+1. Run the audit against the *deposit's checksums* first; if the local tree is not the deposited
+   bytes, that is finding number one.
+2. File the audit here, leave the published artefact untouched (a reformat is a failed integrity
+   check), and annotate its README rather than editing the paper.
+3. If the corrected artefact asserts a performance figure, register it before running and report the
+   confirmatory result even when it fails.
+4. Draft the deposit version; minting it is the Custodian's hand.

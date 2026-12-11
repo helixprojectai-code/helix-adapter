@@ -1,13 +1,15 @@
 # Oxford Battery Hamiltonian — Job Package
 
-> **Status, 2026-12-11: the simulation result is withdrawn; see `AUDIT_2026-12-11.md`.**
+> **Status, 2026-12-11: the simulation result is withdrawn; see
+> [`../issues/oxford-battery/AUDIT_2026-12-11.md`](../issues/oxford-battery/AUDIT_2026-12-11.md).**
 > The reset operator applies `risk *= 0.05` and a 30% pull toward the spatial mean on **333
 > consecutive steps per envelope**, so the reported suppression and the vanished concentration
 > gradient are operator arithmetic, not physical effects — a random-schedule arm reproduces them
 > exactly (`control_random_phase.py`). The diffusion sweep varies a parameter the grid cannot
 > resolve (0.03% response across 100x in D). The deposited probe also cannot reproduce the
 > deposited summary: different site count, horizon, C-rate and D list, and the script that
-> produced the summary is not in the deposit.
+> produced the summary is not in the deposit. The control run lives beside the audit in
+> `issues/oxford-battery/control_random_phase.py`.
 >
 > What stands: the **experimental protocol** (half-cell, 500 cycles, SEM, operando Raman) with its
 > five criteria, and the negative result about what this class of simulation can show.
@@ -48,8 +50,7 @@ oxford/
 ├── oxford_battery_figure_01_complete.png
 ├── run_20260731_122803.log, run_20260731_132815.log
 ├── run_matrix.sh                        # references run_matrix.py, which is absent
-├── AUDIT_2026-12-11.md                  # the audit of the above
-└── control_random_phase.py              # schedule ablation: prime-indexed vs random reset
+└── (the audit and its control live in ../issues/oxford-battery/)
 ```
 
 `helix_battery_diffusion_probe.py` runs at 50 sites over 400 s at 4C; `long_horizon_summary.csv`
