@@ -9,6 +9,8 @@ The method is `claim-to-confirmation-discipline`: audit the shipped code for lit
 answer leaks; establish the trivial floor before quoting any accuracy; find the structural ceiling;
 register any confirmatory run *before* it runs; then annotate rather than rewrite.
 
+**Security sweep, 2026-12-11:** [`credential-sweep-2026-12-11.md`](credential-sweep-2026-12-11.md) — 158 repos, two real exposures (three ed25519 private keys public since February; a gate key in a public repo), eight noise classes, and the rotation order. HELIX-LEDGER made private the same day; both repos carry a `SECURITY.md` and an open PR.
+
 | artefact | where it lives | audit | status |
 |---|---|---|---|
 | **Oxford Battery Hamiltonian** — `10.5281/zenodo.21730014` | `oxford/` | [`oxford-battery/AUDIT_2026-12-11.md`](oxford-battery/AUDIT_2026-12-11.md) + PDF | simulation result **withdrawn**; protocol stands. v1.1 text drafted in [`oxford-battery/DEPOSIT_V1_1.md`](oxford-battery/DEPOSIT_V1_1.md) |
