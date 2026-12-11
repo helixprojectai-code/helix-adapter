@@ -11,7 +11,7 @@ register any confirmatory run *before* it runs; then annotate rather than rewrit
 
 | artefact | where it lives | audit | status |
 |---|---|---|---|
-| **Oxford Battery Hamiltonian** — `10.5281/zenodo.21730014` | `oxford/` | [`oxford-battery/AUDIT_2026-12-11.md`](oxford-battery/AUDIT_2026-12-11.md) | simulation result **withdrawn**; protocol stands |
+| **Oxford Battery Hamiltonian** — `10.5281/zenodo.21730014` | `oxford/` | [`oxford-battery/AUDIT_2026-12-11.md`](oxford-battery/AUDIT_2026-12-11.md) + PDF | simulation result **withdrawn**; protocol stands. v1.1 text drafted in [`oxford-battery/DEPOSIT_V1_1.md`](oxford-battery/DEPOSIT_V1_1.md) |
 | ARC Vault Cracked — `10.5281/zenodo.20035802` | `helixprojectai-code/ARC_VAULT_CRACKED` (repo), `lattice/ARC_VAULT_CRACKED_STAGING` | see that repo's `STATUS.md` / `PREREG.md` | 100% claim **withdrawn**; kernel verified; 49.27% vs 53.76% floor |
 
 ## Oxford Battery — summary
