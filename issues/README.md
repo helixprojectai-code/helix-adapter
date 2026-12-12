@@ -20,6 +20,8 @@ register any confirmatory run *before* it runs; then annotate rather than rewrit
 
 | **The Gate and the Corridor** — `10.5281/zenodo.23538232` | `helixprojectai-core` deposit | [`gate-and-corridor/AUDIT_2026-12-11.md`](gate-and-corridor/AUDIT_2026-12-11.md) | core null-model finding **holds**; 9 of 10 cited records absent from the deposit; abstract overstates its own record |
 
+**Dependency provenance, 2026-12-11:** [`2026-12-11_dependency_provenance_pass.md`](2026-12-11_dependency_provenance_pass.md) — 157 packages over 23 manifests: **zero** Chinese/Russian-vendor publishers, 7 stale (>24 months, one direct), and the estate's own `helix-ttd-gemini` on PyPI with no attribution.
+
 ## Oxford Battery — summary
 
 The reset operator applies `risk *= 0.05` and a 30% pull toward the spatial mean on **333
