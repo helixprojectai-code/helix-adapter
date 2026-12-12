@@ -68,3 +68,39 @@ would be used to explain.
 An earlier note in this session claimed the bisection located √2 at a *non-integer* n. That was a
 rounding artefact of the search: n = 14 exactly, with the near-miss above. The correction is recorded
 here rather than in place, because the earlier claim was published to the chat and not to the file.
+
+## 4. The mod-p table, built — and it degenerates
+
+Exact structure of the trefoil's value at a primitive 5th root of unity:
+
+- `V(3₁)(ζ₅) = −√5/4 − 1/4 − i·√(50−10√5)/4`
+- minimal polynomial over `Q`: **`x⁴ + x³ + 6x² + 6x + 11`** — degree 4, as it should be, since
+  `Q(ζ₅)/Q` is Galois of degree 4
+- discriminant **78125 = 5⁷** — ramified only at 5
+- trace `Σ_k V(ζ₅^k) = −1` exactly, norm `∏_k V(ζ₅^k) = 11` exactly (the smallest prime ≡ 1 mod 5)
+- the four Galois conjugates are two distinct magnitudes: `|V| = 1.543362` (k = 1, 4) and
+  `|V| = 2.148961` (k = 2, 3). So `|V| = 1.5434` is **one of two conjugate magnitudes, not a
+  canonical number**; only the trace and the norm are Galois-invariant.
+
+Splitting type of that quartic modulo `p` for every prime `p ≡ 1 (mod 5)` below 400
+(11, 31, 41, 61, 71, 101, 131, 151, 181, 191, 211, 241, 251, 271, 281, 311, 331):
+
+| type | primes |
+|---|---|
+| `1,1,1,1` (splits completely) | all 17 |
+
+**It carries no information beyond `p ≡ 1 (mod 5)`.** That is forced: when `p ≡ 1 mod 5`, `ζ₅ ∈ F_p`,
+so all four conjugates are already in `F_p` and the quartic must split. Conversely for `p ≢ 1 mod 5`
+there is no `ζ₅` to evaluate at. So the residue pattern is exactly the residue-class condition and
+nothing more — an "invariant" that restates its own hypothesis.
+
+## Where the arithmetic is not trivial
+
+The uniform splitting is an artefact of holding the level fixed at 5. The non-trivial structure on
+this stack lives at **varying level**: `q = e^{2πi/r}` for `r` the order of the quantum parameter,
+where the Melvin–Morton expansion and the Ohtsuki series are defined, and where the value depends on
+`r` in a way that is not reducible to a residue class. That is the computation nobody in the corpus
+has done, and it is the only route on this stack by which a constant like `0.376` could acquire
+meaning rather than decoration.
+
+Recorded as a negative result: the fixed-level mod-p table is now built, and it is empty of content.
