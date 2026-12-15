@@ -9,8 +9,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [2.0.6] — 2026-12-08
 
-Documentation only. The claims in the tree get their shelves, and one of them gets a bound instead. Full
-account: `RELEASE_NOTES_2.0.6.md`.
+Documentation and packaging — no library code, no metric, no behaviour change. The claims in the tree get
+their shelves, and one of them gets a bound instead. Full account: `RELEASE_NOTES_2.0.6.md`.
 
 ### Added
 
@@ -32,6 +32,14 @@ account: `RELEASE_NOTES_2.0.6.md`.
   benchmarked and DOI'd, no adversarial cryptanalysis performed. Unitarity and timings are correctness and
   performance measurements, not a security analysis. The construction is unbroken and unexamined, not proven.
   The full rewrite of that register is owed separately.
+
+### Fixed
+
+- **The sdist carries `conformance/`.** `tests/test_conformance_agt.py` and `tests/test_conformance_oasb2.py`
+  ship in the tarball and read `conformance/agt/*.json` and `conformance/oasb2/*.json`, which did not ship; a
+  from-sdist suite stopped at collection with two errors. Neither test module was in the published 2.0.5
+  sdist, so the hole is new here. `MANIFEST.in` gains `recursive-include conformance *.py *.json *.md`. Found
+  by the pre-tag artefact check — CI builds from the clone, where the files exist.
 
 ### Not in this release
 

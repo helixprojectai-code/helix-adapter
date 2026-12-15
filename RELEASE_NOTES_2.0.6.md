@@ -1,6 +1,6 @@
 # helix-adapter 2.0.6 — the claims get their shelves, and one of them gets a bound
 
-**Scope: documentation only.** No code, no metric, no behaviour change. This release exists because several
+**Scope: documentation and packaging.** No library code, no metric, no behaviour change. This release exists because several
 documents in the tree stated things that were true where they were written and untrue where a reader met
 them. What ships here is the filing corrections, plus the one claim that needed a bound rather than a shelf.
 
@@ -55,6 +55,18 @@ meantime so that a reader cannot mistake a benchmark for an analysis.
   the numbers survive, the samples do not.
 - **The red-team payload set and per-payload outcomes remain outside this repository**, as the README already
   says. Disclosing that is the honest bound; publishing the harness is a different piece of work.
+
+## Fixed — the sdist carries `conformance/`
+
+`tests/test_conformance_agt.py` and `tests/test_conformance_oasb2.py` ship in the tarball and read
+`conformance/agt/*.json` and `conformance/oasb2/*.json` — the pinned inventories and triage tables — which
+did not ship. A suite run from the sdist therefore stopped at collection with two errors
+(`FileNotFoundError: .../conformance/oasb2/controls.json`). Neither test module was in the published 2.0.5
+sdist, so the hole is new to this release. `MANIFEST.in` gains `recursive-include conformance *.py *.json *.md`,
+the same remedy already recorded there for `integrations/` and `tests/conftest.py`.
+
+CI could not have caught this: the workflows build from the clone, where the files are present. It was found
+by the pre-tag artefact check — build the sdist, install it into a fresh environment, run the shipped suite.
 
 ## Where each item is reachable, and where it is not
 
