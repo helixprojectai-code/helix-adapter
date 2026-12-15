@@ -16,5 +16,13 @@ recursive-include integrations *.py
 # that ships without its fixtures is the same defect as a module that does not ship at all.
 recursive-include tests *.py *.json *.md *.cedar *.schema *.txt
 
+# Same class a third time, and new since 2.0.5: the sdist carries tests/test_conformance_agt.py and
+# tests/test_conformance_oasb2.py, which import conformance.agt.checks / conformance.oasb2.checks and read
+# conformance/agt/*.json and conformance/oasb2/*.json (the pinned inventories and the triage tables). The
+# published 2.0.5 sdist carried neither test module, so the hole did not show; the 2.0.6 build carries both
+# and stops at collection with two errors ("FileNotFoundError: .../conformance/oasb2/controls.json").
+# A test that ships without the files it reads is the same defect as a module that does not ship.
+recursive-include conformance *.py *.json *.md
+
 include README.md ARCHITECTURE.md THEORY.md CHANGELOG.md
 include RELEASE_NOTES_*.md
