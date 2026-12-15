@@ -9,14 +9,17 @@ The method is `claim-to-confirmation-discipline`: audit the shipped code for lit
 answer leaks; establish the trivial floor before quoting any accuracy; find the structural ceiling;
 register any confirmatory run *before* it runs; then annotate rather than rewrite.
 
-**Security sweep, 2026-12-11:** [`credential-sweep-2026-12-11.md`](credential-sweep-2026-12-11.md) — 158 repos, two real exposures (three ed25519 private keys public since February; a gate key in a public repo), eight noise classes, and the rotation order. HELIX-LEDGER made private the same day; both repos carry a `SECURITY.md` and an open PR.
+**Security sweep, 2026-12-11:** [`credential-sweep-2026-12-11.md`](credential-sweep-2026-12-11.md) — 158 repos, two real exposures (three ed25519 private keys public since February; a gate key in a public repo), eight noise classes, and the rotation order. HELIX-LEDGER made private the same day; both repos carry a `SECURITY.md`. **Rotated 2026-12-15:** the three
+ed25519 identities re-keyed and the old public keys revoked (HELIX-LEDGER PR #1 merged `185de68`), the
+provisioning script guarded against writing inside a repo; the gate key had no live service to rotate — the
+app is deleted and the value matches no account key.
 
 | artefact | where it lives | audit | status |
 |---|---|---|---|
 | **Oxford Battery Hamiltonian** — `10.5281/zenodo.21730014` | `oxford/` | [`oxford-battery/AUDIT_2026-12-11.md`](oxford-battery/AUDIT_2026-12-11.md) + PDF | simulation result **withdrawn**; protocol stands. v1.1 text drafted in [`oxford-battery/DEPOSIT_V1_1.md`](oxford-battery/DEPOSIT_V1_1.md) |
 | ARC Vault Cracked — `10.5281/zenodo.20035802` | `helixprojectai-code/ARC_VAULT_CRACKED` (repo), `lattice/ARC_VAULT_CRACKED_STAGING` | see that repo's `STATUS.md` / `PREREG.md` | 100% claim **withdrawn**; kernel verified; 49.27% vs 53.76% floor |
 
-| **CURL curl** — `10.5281/zenodo.19467359` | `helixprojectai-code/HELIX-CURL-curl` | [`curl-curl/AUDIT_2026-12-11.md`](curl-curl/AUDIT_2026-12-11.md) | braid numbers **true but definitional**; benchmark **reproduces exactly**; three-body claim **unsupported**; **live credential in public history** |
+| **CURL curl** — `10.5281/zenodo.19467359` | `helixprojectai-code/HELIX-CURL-curl` | [`curl-curl/AUDIT_2026-12-11.md`](curl-curl/AUDIT_2026-12-11.md) | braid numbers **true but definitional**; benchmark **reproduces exactly**; three-body claim **unsupported**; credential **dead by removal** — gate app deleted 2026-12-15, key matches no account key |
 
 | **The Gate and the Corridor** — `10.5281/zenodo.23538232` | `helixprojectai-core` deposit | [`gate-and-corridor/AUDIT_2026-12-11.md`](gate-and-corridor/AUDIT_2026-12-11.md) | core null-model finding **holds**; 9 of 10 cited records absent from the deposit; abstract overstates its own record |
 
