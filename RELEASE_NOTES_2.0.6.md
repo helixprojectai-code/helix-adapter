@@ -56,6 +56,19 @@ meantime so that a reader cannot mistake a benchmark for an analysis.
 - **The red-team payload set and per-payload outcomes remain outside this repository**, as the README already
   says. Disclosing that is the honest bound; publishing the harness is a different piece of work.
 
+## Where each item is reachable, and where it is not
+
+A release note that announces a document should say which artefact carries it.
+
+- **README — the Zenodo DOI.** In the sdist, and rendered as the PyPI project description. This is the
+  one item that reaches a `pip install` reader who never touches the repository.
+- **`ARCHITECTURE.md` §5.3 — the simulation label.** In the sdist.
+- **`docs/RLHF_IS_MOOT.md`** and **the `docs/PQC_ENGINE.md` scope line.** Repository only. `MANIFEST.in`
+  has never carried `docs/`: the published 2.0.5 sdist contains zero entries under it, and neither does
+  this build. A reader on the index reaches these two documents through the repository, not the wheel
+  or the tarball. Shipping `docs/` would also publish the RFC papers and `docs/internal/`; that is a
+  packaging decision, and it is not taken here.
+
 ## Upgrading
 
 `pip install --upgrade helix-adapter`. The description rendered on PyPI is taken from the README at build
