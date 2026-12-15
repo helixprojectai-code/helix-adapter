@@ -42,10 +42,18 @@ in the tree. So no ledger entry, manifest or audit record becomes a forgery. The
 the tracked tree, `*.pem` / `*.key` / `keys/` gitignored, and `SECURITY.md` filed in the repo with the
 rotation runbook (PR #1).
 
-**Outstanding — the Custodian's hand:** rotate all three at the box that owns the ledger identity.
-Deletion does not touch history. Lattice's `helix_evac_master` copies are a deliberate evac snapshot,
-so they were left in place rather than deleted — decide whether the snapshot keeps carrying live keys
-or is re-cut after rotation.
+**Resolved 2026-12-15 — rotated.** Checked first that each exposed private key derives the public key
+registered for that identity in `registry_v1.json` — all three matched, so the leaked material
+controlled the identities rather than merely resembling them. Three fresh ed25519 identities generated;
+private halves held at `~/.sensitive/helix-ledger-identities-2026-12-15/` (dir 0700, files 0600, outside
+every repo); old public keys revoked, new ones published in `governance/REVOCATION_2026-12-15.md`,
+`governance/registry_v2_2026-12-15.json` and `governance/revoked_identities_2026-12-15.json` (HELIX-LEDGER
+PR #1, **merged** `185de68`, 2026-12-15 14:26Z, branch deleted). `scripts/provision_identities.py` now
+reads `HELIX_LEDGER_KEY_DIR`, writes 0600, and refuses to write inside any git working tree — tested on an
+existing in-repo path, a not-yet-existing in-repo path, and an external path. Nothing in either repo is
+signed with these keys, so no published record becomes a forgery. History is not rewritten.
+**Still open — the Custodian's call:** the `helix_evac_master` copies still carry the keys; they are now
+revoked material. Decide whether the snapshot is re-cut after rotation or stripped.
 
 ### 2. Gate API key in a public repo — HIGH
 
@@ -60,13 +68,28 @@ or is re-cut after rotation.
   recorded. Only the Custodian can say which.
 
 **Done:** the scripts read `GOOSE_GATE_API_KEY` from the environment and exit loudly without it;
-`SECURITY.md` filed (PR #1). **Outstanding:** rotate, and reconcile the date discrepancy.
+`SECURITY.md` filed (PR #1).
+
+**Resolved 2026-12-15 — dead by removal; there is nothing to rotate.** The container app no longer exists
+in the subscription (`az containerapp list` returns one app, `helix-deepseek`, whose env carries no key
+material; `goose-gate-east` answers `ResourceNotFound`). The 44-character value matches **neither** key of
+the only Cognitive Services account (`helix-nodes-resource` — both keys 84 characters) and **no** value in
+`~/.hermes/.env`. It was an application-level shared secret for a deleted service: inert unless the app is
+revived, and not rotatable in the meantime — treat it as compromised forever if `goose-gate-east` is ever
+re-created. **Partly open:** the chronicle line describing a rotation dated 2026-04-04 belongs to a service
+that has since been deleted; the committed value is neither live account key, so it is a third key or a
+pre-rotation value, and only a pre-deletion record could say which.
 
 ### 3. Working DeepSeek token in prose — MEDIUM
 
 `lattice/kimi_chronicle/memory/2026-04-08.md` records `DeepSeek API: sk-… — working` and an Azure
 OpenAI key note. Private repo, but a live-looking token in a notes file is one bad commit from public.
 Rotate; move the value to the env file the daemon already reads.
+
+**Status 2026-12-15:** the line is still in that notes file, and the value is **already dead** —
+`GET https://api.deepseek.com/user/balance` with it returns **401 "Authentication Fails … invalid"**, and
+its `sha256[:16]` is not the key this seat runs on. Hygiene only: delete the line when the chronicle is
+next touched.
 
 ### 4. Noise classes — recorded so the next sweep does not re-litigate 60 files
 
@@ -81,12 +104,18 @@ Rotate; move the value to the env file the daemon already reads.
 ## Remediation order
 
 1. ~~Make HELIX-LEDGER private~~ — done 2026-12-11.
-2. **Rotate the three L0 identities and the gate key.** Nothing else removes the exposure.
-3. Reconcile the gate-key rotation date against the chronicle.
-4. Decide the lattice evac snapshot: re-cut it after rotation, or strip the keys from that tree too.
-5. Add a pre-commit hook to `helix-adapter`'s lint path that runs the credential grep on staged
-   blobs — the estate already has the canary tests; wiring them to a commit hook is the durable fix.
-6. Purge the exposed values from history **only after** rotation, and only as hygiene.
+2. ~~Rotate the three L0 identities~~ — **done 2026-12-15**, HELIX-LEDGER PR #1 merged `185de68` (§1).
+   The gate key had nothing live to rotate: the app is deleted and the value matches no account key (§2).
+3. **Reconcile the gate-key rotation date against the chronicle** — partly closed: the service that line
+   describes no longer exists and the committed value is neither live account key, so it is a third key or
+   a pre-rotation value; needs a pre-deletion record (§2).
+4. **Decide the lattice evac snapshot** — open, the Custodian's call: the copies now carry revoked material.
+5. **Add a pre-commit hook** — open. There is no `.pre-commit-config.yaml` and no `.githooks`; lint runs
+   only in `lint.yml` (black + ruff pinned), so nothing inspects a staged blob. The credential canary
+   exists as `tests/test_credential_guard.py`; the durable fix is wiring it plus a staged-blob grep to a
+   commit hook.
+6. Purge the exposed values from history — **now hygiene only**; rotation is done, so nothing is gained
+   but tidiness, and history stays as the record of what happened.
 
 ## What this sweep does not cover
 
