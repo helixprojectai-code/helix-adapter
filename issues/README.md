@@ -21,7 +21,7 @@ app is deleted and the value matches no account key.
 
 | **CURL curl** — `10.5281/zenodo.19467359` | `helixprojectai-code/HELIX-CURL-curl` | [`curl-curl/AUDIT_2026-12-11.md`](curl-curl/AUDIT_2026-12-11.md) | braid numbers **true but definitional**; benchmark **reproduces exactly**; three-body claim **unsupported**; credential **dead by removal** — gate app deleted 2026-12-15, key matches no account key |
 
-| **The Gate and the Corridor** — `10.5281/zenodo.23538232` | `helixprojectai-core` deposit | [`gate-and-corridor/AUDIT_2026-12-11.md`](gate-and-corridor/AUDIT_2026-12-11.md) | core null-model finding **holds**; 9 of 10 cited records absent from the deposit; abstract overstates its own record |
+| **The Gate and the Corridor** — `10.5281/zenodo.23538232` (v1.1) | `helixprojectai-core` deposit | [`gate-and-corridor/AUDIT_2026-12-11.md`](gate-and-corridor/AUDIT_2026-12-11.md) | core null-model finding **holds**; 9 of 10 cited records absent from the deposit; abstract overstates its own record; the "verbatim" classifier transcription carries its own refusal vocabulary ([check](gate-and-corridor/TRANSCRIPTION_CHECK_2026-12-15.md)). v1.2 text drafted in [`gate-and-corridor/DEPOSIT_V1_2.md`](gate-and-corridor/DEPOSIT_V1_2.md); nine records + classifier snapshot staged in `gate-and-corridor/v1_2_files/` |
 
 **Dependency provenance, 2026-12-11:** [`2026-12-11_dependency_provenance_pass.md`](2026-12-11_dependency_provenance_pass.md) — 157 packages over 23 manifests: **zero** Chinese/Russian-vendor publishers, 7 stale (>24 months, one direct), and the estate's own `helix-ttd-gemini` on PyPI with no attribution.
 
