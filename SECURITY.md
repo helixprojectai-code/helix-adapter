@@ -31,6 +31,25 @@ This policy covers:
 - **Rate limit bypass** — resource exhaustion via forwarded-header spoofing or unbounded state accumulation
 - **Widget API abuse** — unauthenticated access to model-backed endpoints or CORS policy bypass
 
+## Never commit a credential
+
+A private key or API token in a commit is public forever — deleting the file does not touch history.
+Two guards stand in front of that:
+
+- **The hook.** `git config core.hooksPath .githooks` once per clone. `.githooks/pre-commit` runs
+  `scripts/scan_committed_secrets.py --staged` and blocks a commit whose staged blob matches a
+  credential shape: a PEM private-key header, `sk-…`, `AIza…`, `ghp_…` / `github_pat_…`, `xox…`,
+  `AKIA…`, a JWT, a literal `Bearer` token, or any `*_KEY` / `*_SECRET` / `*_TOKEN` / `*_PASSWORD`
+  assigned a 32-character-or-longer string. Placeholders (`your-…`, `<…>`, `$VAR`, `REDACTED`) and
+  environment reads are not findings.
+- **CI.** The same scanner runs over the tracked tree in `lint.yml`, so skipping the hook is caught
+  on the PR. Legitimate fixtures are exempted in `.credential-scan-allow`, keyed on the matched
+  value's `sha256[:8]` — change the fixture and the exemption expires.
+
+The scanner never prints a value: rule, line, length and hash only, because a scanner that echoes a
+secret into a terminal or a CI log is a second leak. If a credential has already been pushed,
+deleting it is hygiene — **rotation is the fix**: see `issues/credential-sweep-2026-12-11.md`.
+
 ## Supported Versions
 
 | Version | Supported              |
