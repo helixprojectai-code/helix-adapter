@@ -52,8 +52,11 @@ PR #1, **merged** `185de68`, 2026-12-15 14:26Z, branch deleted). `scripts/provis
 reads `HELIX_LEDGER_KEY_DIR`, writes 0600, and refuses to write inside any git working tree — tested on an
 existing in-repo path, a not-yet-existing in-repo path, and an external path. Nothing in either repo is
 signed with these keys, so no published record becomes a forgery. History is not rewritten.
-**Still open — the Custodian's call:** the `helix_evac_master` copies still carry the keys; they are now
-revoked material. Decide whether the snapshot is re-cut after rotation or stripped.
+**Closed 2026-12-15 — stripped, on the Custodian's word ("strip"):** the `helix_evac_master`
+copies were removed from all six remote branches of `helixprojectai-code/lattice` (see
+§Remediation order item 4 for the commit per branch), each keys directory left with a
+`KEYS_STRIPPED_2026-12-15.md` pointer to the revocation record, `*.pem` / `*.key` ignored
+from here on. History untouched — revoked, inert.
 
 ### 2. Gate API key in a public repo — HIGH
 
@@ -109,7 +112,19 @@ next touched.
 3. **Reconcile the gate-key rotation date against the chronicle** — partly closed: the service that line
    describes no longer exists and the committed value is neither live account key, so it is a third key or
    a pre-rotation value; needs a pre-deletion record (§2).
-4. **Decide the lattice evac snapshot** — open, the Custodian's call: the copies now carry revoked material.
+4. ~~Decide the lattice evac snapshot~~ — **done 2026-12-15: stripped.** The 12 `.pem` copies
+   (four copies of each of the three revoked L0 identities) are removed from
+   `helix_evac_master` on all six remote branches of `helixprojectai-code/lattice`
+   — master `77be20e`, main `7018a8c`, spider-dev `373c12f`, bess-dev `9451be5`,
+   redteam-counter-v1.0.8 `ffb4fbf`, claude/lattice-development-2V9tw `03f0bee` — each
+   keys directory left with a `KEYS_STRIPPED_2026-12-15.md` pointer to the revocation record,
+   and `*.pem` / `*.key` added to `.gitignore`. History is not rewritten; the copies there
+   are revoked material and inert. **New, found in the same repo and NOT covered by this
+   sweep: `.env.evac` is tracked and carries a live Azure storage SAS token** (`sp` =
+   `rwdlaciytfx`: read/write/delete/add/create/list/immutability/tag/filter; valid to
+   2028-04-24; HTTP 200 listing 31 evac tarballs on 2026-12-15) — and `.env.monitor` is
+   tracked with a Discord webhook URL. Open, Custodian's call: rotate the SAS and move both
+   values out of tracked files.
 5. ~~Add a pre-commit hook~~ — **done 2026-12-15.** `scripts/scan_committed_secrets.py` (stdlib only)
    scans staged blobs or the tracked tree for credential shapes; `.githooks/pre-commit` runs it on
    `--staged` (`git config core.hooksPath .githooks`, once per clone); `lint.yml` runs `--tracked` so
