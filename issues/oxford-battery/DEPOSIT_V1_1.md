@@ -6,21 +6,25 @@ This file carries the text and the field-by-field changes so the edit is a copy-
 Record: `10.5281/zenodo.21730014` (concept `10.5281/zenodo.21730013`), created 2026-08-01T01:26Z,
 v1.0, declared CC-BY-4.0. Audit: `AUDIT_2026-12-11.md` beside this file.
 
+The licence call is settled (Custodian, 2026-12-15): **Apache-2.0 for code, CC-BY-NC-4.0 for
+everything else.** One record carries one licence field, so the record moves to CC-BY-NC-4.0 and
+the description names the Python files as Apache-2.0.
+
 ## What changes on the record
 
 | field | current | change to |
 |---|---|---|
 | version | `v1.0` | `v1.1` |
-| publication date | 2026-08-01 | 2026-12-11 (date of the corrected version) |
+| publication date | 2026-08-01 | 2026-12-15 |
 | description | the v1.0 abstract, claiming 5–6 orders of suppression | the text below |
 | files | 7 files | add `AUDIT_2026-12-11.pdf`, `control_random_phase.py`, and the annotated `README.md`; keep every v1.0 file, unmodified |
-| licence | CC-BY-4.0 | **Custodian's call** — the deposited PDF's own first page says Apache-2.0 while the record says CC-BY-4.0, and here both claims attach to the same artifact. For a paper the content norm is CC-BY-4.0, so the recommendation is to keep CC-BY-4.0 and correct the line in any future PDF. Do not change it silently. |
+| licence | CC-BY-4.0 | **CC-BY-NC-4.0** — the Custodian's rule of 2026-12-15. The deposit splits two ways: `helix_battery_diffusion_probe.py`, `oxford_battery_whitepaper_figures.py` and `control_random_phase.py` are Apache-2.0 (stated in the description); the whitepaper, protocol, figure, `long_horizon_summary.csv` and `README.md` are CC-BY-NC-4.0, which is what the record field carries. The v1.0 whitepaper PDF's front page says Apache-2.0; that line was wrong for a document and is superseded by this description, not by editing the deposited PDF. |
 | related identifiers | four links | keep; add the audit location |
 
 ## Description (paste as markdown)
 
 ```markdown
-**Status: the simulation result in this record is withdrawn (v1.1, 2026-12-11).**
+**Status: the simulation result in this record is withdrawn (v1.1, 2026-12-15; audit 2026-12-11).**
 
 The v1.0 abstract reports that a 300 Hz "constitutional heartbeat" suppresses dendrite risk by 5–6
 orders of magnitude and flattens concentration gradients to Δc/c_max < 1e-6, across four orders of
@@ -62,11 +66,19 @@ itself a damped accumulator; and at least one arm where a random schedule still 
 `issues/oxford-battery/` (`AUDIT_2026-12-11.md`, `control_random_phase.py`). All seven v1.0 files are
 byte-identical to this record's checksums; none were modified by the audit.
 
+**Licence.** Everything in this deposit is CC-BY-NC-4.0, which is what the record's licence field
+now carries, except the Python source files —
+`helix_battery_diffusion_probe.py`, `oxford_battery_whitepaper_figures.py` and
+`control_random_phase.py` — which are Apache-2.0. The v1.0 whitepaper PDF's front page names
+Apache-2.0 for the whole document; that is superseded by this paragraph, and the deposited PDF is
+left as it was.
+
 The v1.0 description is preserved below, unedited, as the record of what was claimed.
 ```
 
 ## Do not
 
 Do not delete v1.0, and do not overwrite its files. The version chain is the evidence that the
-correction happened. Do not edit the deposited PDF to fix its licence line — state the resolved
-licence in the v1.1 description instead, and correct any future PDF at source.
+correction happened. Do not edit the deposited PDF to fix its licence line — the resolved licence is
+stated in the v1.1 description instead, and any future PDF gets the right line at source: code
+Apache-2.0, everything else CC-BY-NC-4.0. Do not set the record back to CC-BY-4.0.
