@@ -1,0 +1,16 @@
+#!/bin/sh
+# Install once per clone:   git config core.hooksPath .githooks
+#
+# Scans the staged blobs — what the commit would actually contain — for credential shapes.
+# The value is never printed (rule, line and a hash only). A hit blocks the commit; override with
+# `git commit --no-verify` when the fixture is legitimate, and add the line to .credential-scan-allow.
+root=$(git rev-parse --show-toplevel) || exit 0
+if command -v python3 >/dev/null 2>&1; then
+  py=python3
+elif command -v python >/dev/null 2>&1; then
+  py=python
+else
+  echo "pre-commit: no python found, credential scan skipped" >&2
+  exit 0
+fi
+exec "$py" "$root/scripts/scan_committed_secrets.py" --staged

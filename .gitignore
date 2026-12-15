@@ -12,6 +12,12 @@ build/
 *.db-shm
 *.db-wal
 foundry/foundry-ledger.jsonl
+# Key material is never source. A private key in the tree is a credential exposure, and history
+# keeps it: see issues/credential-sweep-2026-12-11.md.
+*.pem
+*.key
+keys/
+
 # Runtime data, never source: the trial page's own receipts and any deployment env file.
 widget/receipts.jsonl
 .env

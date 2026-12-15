@@ -110,10 +110,16 @@ next touched.
    describes no longer exists and the committed value is neither live account key, so it is a third key or
    a pre-rotation value; needs a pre-deletion record (§2).
 4. **Decide the lattice evac snapshot** — open, the Custodian's call: the copies now carry revoked material.
-5. **Add a pre-commit hook** — open. There is no `.pre-commit-config.yaml` and no `.githooks`; lint runs
-   only in `lint.yml` (black + ruff pinned), so nothing inspects a staged blob. The credential canary
-   exists as `tests/test_credential_guard.py`; the durable fix is wiring it plus a staged-blob grep to a
-   commit hook.
+5. ~~Add a pre-commit hook~~ — **done 2026-12-15.** `scripts/scan_committed_secrets.py` (stdlib only)
+   scans staged blobs or the tracked tree for credential shapes; `.githooks/pre-commit` runs it on
+   `--staged` (`git config core.hooksPath .githooks`, once per clone); `lint.yml` runs `--tracked` so
+   skipping the hook is caught on the PR; `tests/test_committed_secret_scan.py` is the canary, including
+   an end-to-end test that a staged token blocks the commit. The 2026-12-11 noise classes that are
+   fixtures (`tests/test_auth_audit.py`, `tests/test_plane_is_stateless.py`,
+   `tests/test_read_repo_receipts.py`, and this file's own noise table) are exempted in
+   `.credential-scan-allow`, keyed on the matched value's `sha256[:8]` so an edited fixture loses its
+   exemption. Note the distinction: `tests/test_credential_guard.py` guards *reading* key material at
+   runtime; this guards *committing* it.
 6. Purge the exposed values from history — **now hygiene only**; rotation is done, so nothing is gained
    but tidiness, and history stays as the record of what happened.
 

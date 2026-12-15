@@ -31,3 +31,9 @@ jobs:
 
     - name: black check
       run: black --check src/ tests/ foundry/ widget/
+
+    - name: credential scan
+      # The same scanner the pre-commit hook runs (.githooks/pre-commit), over the whole tracked
+      # tree — so a contributor who skipped the hook, or a maintainer who merged without one, is
+      # caught here. It is stdlib-only on purpose: no install step to fail.
+      run: python3 scripts/scan_committed_secrets.py --tracked

@@ -42,7 +42,12 @@ We welcome contributions that improve the adapter's ability to enforce epistemic
 4. Run the tests: `pytest tests/`
 5. Run the linters, on the same four directories CI checks:
    `ruff check src/ tests/ foundry/ widget/` and `black --check src/ tests/ foundry/ widget/`
-6. Open a PR against `main`
+6. Install the credential hook once per clone: `git config core.hooksPath .githooks`. It scans the
+   staged blobs and blocks a commit that would publish a key (`scripts/scan_committed_secrets.py`,
+   stdlib-only, values never printed). CI runs the same scan over the tracked tree, so skipping the
+   hook is still caught. Legitimate fixtures are exempted in `.credential-scan-allow`, keyed on the
+   matched value's hash — see [SECURITY.md](SECURITY.md).
+7. Open a PR against `main`
 
 Keep PRs focused. One fix, one feature, one improvement per PR.
 
