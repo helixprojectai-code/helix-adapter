@@ -120,11 +120,25 @@ next touched.
    keys directory left with a `KEYS_STRIPPED_2026-12-15.md` pointer to the revocation record,
    and `*.pem` / `*.key` added to `.gitignore`. History is not rewritten; the copies there
    are revoked material and inert. **New, found in the same repo and NOT covered by this
-   sweep: `.env.evac` is tracked and carries a live Azure storage SAS token** (`sp` =
-   `rwdlaciytfx`: read/write/delete/add/create/list/immutability/tag/filter; valid to
-   2028-04-24; HTTP 200 listing 31 evac tarballs on 2026-12-15) — and `.env.monitor` is
-   tracked with a Discord webhook URL. Open, Custodian's call: rotate the SAS and move both
-   values out of tracked files.
+   sweep: `.env.evac` was tracked and carried a live Azure storage SAS token** for
+   `helixmemoryprod` / container `evac-backups` (`sp` = `rwdlaciytfx`:
+   read/write/delete/add/create/list/immutability/tag/filter; valid to 2028-04-24;
+   HTTP 200 listing 31 evac tarballs when found on 2026-12-15) — and `.env.monitor` was
+   tracked with a Discord webhook URL.
+   **Rotated and untracked the same evening, Custodian's word ("rotate"):** storage account
+   `key1` (created 2026-04-23, never rotated before) was renewed — which is what signed
+   that SAS — and the committed token returns **HTTP 403** since. A replacement SAS was
+   minted for the same account/container/permissions with the same expiry, verified
+   HTTP 200, written to `.env.evac` with `chmod 600` and kept in the operator's secrets
+   store outside every repo. `.env`, `.env.evac`, `.env.monitor` were untracked from all
+   six lattice branches (commit per branch; with the header/chronicle correction:
+   master `d6eeab5`, main `8f36b67`, spider-dev `0a58432`, bess-dev `352cbca`,
+   redteam-counter-v1.0.8 `fdcf236`, claude/lattice-development-2V9tw `f5f9887`), and the
+   relay script header was corrected — the account is `helixmemoryprod`, not
+   `sahelixmemoryprod`. Last evac upload in the container: **2026-05-13**, so the relay is
+   dormant and nothing was broken by the rotation. The Discord webhook was untracked but
+   not rotated — no Discord credential on this node. No other live credential was found
+   committed in the estate on 2026-12-15.
 5. ~~Add a pre-commit hook~~ — **done 2026-12-15.** `scripts/scan_committed_secrets.py` (stdlib only)
    scans staged blobs or the tracked tree for credential shapes; `.githooks/pre-commit` runs it on
    `--staged` (`git config core.hooksPath .githooks`, once per clone); `lint.yml` runs `--tracked` so
