@@ -83,17 +83,21 @@ correction happened. Do not edit the deposited PDF to fix its licence line — t
 stated in the v1.1 description instead, and any future PDF gets the right line at source: code
 Apache-2.0, everything else CC-BY-NC-4.0. Do not set the record back to CC-BY-4.0.
 
-## Minted 2026-12-16 — draft `25301282`, unpublished
+## Minted and published 2026-12-16 — DOI `10.5281/zenodo.25301282`
 
-On the Custodian's word ("mint oxford"): new version created on record `21730014`
-(concept `21730013`), **deposition id `25301282`**, `state unsubmitted`, `submitted: false`.
-Edit page `https://zenodo.org/deposit/25301282`. **Publish is the Custodian's**: `POST
-https://zenodo.org/api/deposit/depositions/25301282/actions/publish`.
+On the Custodian's word ("mint oxford", then "PUSH THE ZENODO"): new version created on record
+`21730014` (concept `21730013`) as deposition id `25301282`, then **published** 2026-12-16 —
+`POST …/25301282/actions/publish` → 202, state `done`, `submitted: true`.
+**DOI `10.5281/zenodo.25301282`**; concept DOI `10.5281/zenodo.21730013`, whose `versions/latest`
+resolves to `25301282`; `doi.org` returns a 302 to zenodo. Verified unauthenticated from the records
+API after publish: v1.1, publication_date 2026-12-16, licence `cc-by-nc-4.0`, description 5,736
+chars, 11 files with the expected md5s. v1.0 (`21730014`) is untouched: version v1.0, cc-by-4.0,
+seven files.
 
 - **11 files**: the seven v1.0 files carried over with md5 identical to the published record,
   plus `AUDIT_2026-12-11.pdf`, `AUDIT_2026-12-11.md`, `control_random_phase.py` and
   `README_V1_1.md` (the annotated README; the v1.0 `README.md` is left untouched, so the new
-  file has its own name). Every uploaded file's md5 matched the local copy after upload.
+  file has its own name).
 - **version** `v1.1`, **publication_date** `2026-12-16` (the mint day; the withdrawal sentence
   in the description carries that same date, not the 2026-12-15 the draft was written on).
 - **description** 5,736 chars: the markdown block above, with the original v1.0 description
