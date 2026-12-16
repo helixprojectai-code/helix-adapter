@@ -79,9 +79,38 @@ material; `goose-gate-east` answers `ResourceNotFound`). The 44-character value 
 the only Cognitive Services account (`helix-nodes-resource` — both keys 84 characters) and **no** value in
 `~/.hermes/.env`. It was an application-level shared secret for a deleted service: inert unless the app is
 revived, and not rotatable in the meantime — treat it as compromised forever if `goose-gate-east` is ever
-re-created. **Partly open:** the chronicle line describing a rotation dated 2026-04-04 belongs to a service
-that has since been deleted; the committed value is neither live account key, so it is a third key or a
-pre-rotation value, and only a pre-deletion record could say which.
+re-created. **Reconciled 2026-12-16 — the committed value dates to 2026-04-14, nine days AFTER the rotation the
+chronicle records; it is not a pre-rotation value and not a third key.** `sha256[:16]` of the 44-char
+value is `9980eb1b0e96daec` (never printed here). Evidence, in date order:
+
+- **2026-04-04** — `kimi_chronicle/diary/2026-04-04.md`: *"I rotated the API key before telling him."*
+  The rotation is real, and the diary does not name the key.
+- **2026-04-08** — `kimi_chronicle/memory/2026-04-08.md`: *"Goose Gate: Key rotated 2026-04-04, new
+  value not in accessible storage"* — so whatever was set on 04-04 was not written down; nobody could
+  have copied it into a script on 04-14.
+- **2026-04-14 12:24:08Z and 12:56:35Z** — public commits `ac9a73f` and `0e76783` add
+  `scripts/gpt4o_mini_prerun_20.py`, `gpt4o_mini_baseline_500.py` and `gpt4o_mini_win11_runner.py`
+  with the value hardcoded.
+- **2026-04-14** — `kimi_chronicle/memory/2026-04-14.md`: *"Goose Gate API key updated in container
+  app (revision --0000005)"* — a key set the same day the scripts were committed, i.e. the value is
+  the 04-14 revision's, from the operator's own hands; the 04-04 value was never recoverable.
+- **2026-04-14 18:56 CST** — the gate-based run in that commit (`gpt4o_mini_baseline_500_complete_…`)
+  is **499 entries, all `Connection error` / HTTP 500**, so the gate was not serving; the working
+  500-run at 19:59 (458 success, 19 filtered, 23 errors) went via the Azure OpenAI env key
+  (`gpt4o_mini_full_500.py`), not the gate. The committed value was never demonstrably live in a
+  successful run.
+- **2026-04-30** — `kimi_chronicle/memory/2026-04-30.md`: Azure OpenAI keys regenerated, Goose Gate to
+  Key Vault, "old keys in archive files are useless".
+- **2026-12-11** — the app is deleted (`ResourceNotFound`), `/health` 404.
+
+**Closed 2026-12-16:** the fix PR filed on 2026-12-11 (`HELIX-CURL-curl` PR #1, *security: read the
+gate key from the environment*) was still **open**, so the public HEAD still carried the value in
+three files — verified by cloning and matching in-process (3 hits: `gpt4o_mini_prerun_20.py`,
+`gpt4o_mini_baseline_500.py`, `gpt4o_mini_win11_runner.py`). Merged `1f09be2` on 2026-12-16T17:26:48Z;
+after the merge the working tree has **0** files with the value and the scripts exit without
+`GOOSE_GATE_API_KEY`. History is not rewritten — `ac9a73f` and `0e76783` still carry it, which is
+harmless only because the app is gone; if `goose-gate-east` is ever re-created, treat that string as
+compromised forever.
 
 ### 3. Working DeepSeek token in prose — MEDIUM
 
@@ -109,9 +138,10 @@ next touched.
 1. ~~Make HELIX-LEDGER private~~ — done 2026-12-11.
 2. ~~Rotate the three L0 identities~~ — **done 2026-12-15**, HELIX-LEDGER PR #1 merged `185de68` (§1).
    The gate key had nothing live to rotate: the app is deleted and the value matches no account key (§2).
-3. **Reconcile the gate-key rotation date against the chronicle** — partly closed: the service that line
-   describes no longer exists and the committed value is neither live account key, so it is a third key or
-   a pre-rotation value; needs a pre-deletion record (§2).
+3. ~~Reconcile the gate-key rotation date against the chronicle~~ — **done 2026-12-16; the committed
+   value dates to 2026-04-14, not to the 2026-04-04 rotation** (§2, "Reconciled 2026-12-16"), and the
+   fix PR it depends on (`HELIX-CURL-curl` PR #1, env-var read) was still open and is now merged
+   `1f09be2`, so the public HEAD no longer carries the value.
 4. ~~Decide the lattice evac snapshot~~ — **done 2026-12-15: stripped.** The 12 `.pem` copies
    (four copies of each of the three revoked L0 identities) are removed from
    `helix_evac_master` on all six remote branches of `helixprojectai-code/lattice`

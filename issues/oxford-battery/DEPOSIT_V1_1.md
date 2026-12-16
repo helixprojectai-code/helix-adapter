@@ -82,3 +82,23 @@ Do not delete v1.0, and do not overwrite its files. The version chain is the evi
 correction happened. Do not edit the deposited PDF to fix its licence line — the resolved licence is
 stated in the v1.1 description instead, and any future PDF gets the right line at source: code
 Apache-2.0, everything else CC-BY-NC-4.0. Do not set the record back to CC-BY-4.0.
+
+## Minted 2026-12-16 — draft `25301282`, unpublished
+
+On the Custodian's word ("mint oxford"): new version created on record `21730014`
+(concept `21730013`), **deposition id `25301282`**, `state unsubmitted`, `submitted: false`.
+Edit page `https://zenodo.org/deposit/25301282`. **Publish is the Custodian's**: `POST
+https://zenodo.org/api/deposit/depositions/25301282/actions/publish`.
+
+- **11 files**: the seven v1.0 files carried over with md5 identical to the published record,
+  plus `AUDIT_2026-12-11.pdf`, `AUDIT_2026-12-11.md`, `control_random_phase.py` and
+  `README_V1_1.md` (the annotated README; the v1.0 `README.md` is left untouched, so the new
+  file has its own name). Every uploaded file's md5 matched the local copy after upload.
+- **version** `v1.1`, **publication_date** `2026-12-16` (the mint day; the withdrawal sentence
+  in the description carries that same date, not the 2026-12-15 the draft was written on).
+- **description** 5,736 chars: the markdown block above, with the original v1.0 description
+  appended below a rule, unedited.
+- **licence** `cc-by-nc-4.0`; description names the three Python files as Apache-2.0.
+- **related_identifiers** 5: the four inherited plus `isSupplementedBy` →
+  `https://github.com/helixprojectai-code/helix-adapter/tree/main/issues/oxford-battery`.
+- Script: `~/.hermes/cache/scratch/oxford_mint.py` (token read in-process, never printed).
